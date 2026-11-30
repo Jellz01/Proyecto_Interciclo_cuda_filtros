@@ -1,0 +1,17 @@
+# Secretos (NUNCA subir)
+.env
+**/.env
+*.env.bak
+_to_delete/
+
+# Compilación / IDE
+**/target/
+**/build/
+**/.dart_tool/
+.idea/
+**/.idea/
+*.iml
+.DS_Store
+
+# Logs locales del servicio GPU (las evidencias van en docs/evidencias y loadtest/results)
+logs/
