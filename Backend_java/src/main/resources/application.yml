@@ -1,0 +1,63 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: upsglam-backend
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME:postgres}?sslMode=${DB_SSL_MODE:require}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    pool:
+      initial-size: 2
+      max-size: ${DB_POOL_MAX:8}
+      max-idle-time: 5m
+      validation-query: select 1
+  webflux:
+    multipart:
+      # Límite duro del cuerpo multipart (el backend valida además MAX_IMAGE_BYTES con mensaje claro)
+      max-in-memory-size: 1MB
+      max-disk-usage-per-part: ${MULTIPART_MAX_PART:16MB}
+      max-parts: 10
+  codec:
+    max-in-memory-size: 64MB
+
+upsglam:
+  supabase:
+    url: ${SUPABASE_URL}
+    anon-key: ${SUPABASE_ANON_KEY}
+    service-role-key: ${SUPABASE_SERVICE_ROLE_KEY}
+    # Opcional: proyectos con "Legacy JWT secret" (HS256). Si está vacío se usan las claves JWKS del proyecto.
+    jwt-secret: ${SUPABASE_JWT_SECRET:}
+    private-bucket: ${SUPABASE_PRIVATE_BUCKET:upsglam-private}
+    public-bucket: ${SUPABASE_PUBLIC_BUCKET:upsglam-public}
+    signed-url-seconds: ${SIGNED_URL_SECONDS:3600}
+  gpu:
+    # Dentro de Docker Compose SIEMPRE por nombre de servicio: http://gpu-service:8000
+    base-url: ${GPU_SERVICE_URL:http://gpu-service:8000}
+    timeout-seconds: ${GPU_TIMEOUT_SECONDS:120}
+  processing:
+    # Política de atención: cola acotada en el backend + N envíos simultáneos al servicio GPU.
+    max-concurrent: ${PROCESSING_MAX_CONCURRENT:2}
+    queue-capacity: ${PROCESSING_QUEUE_CAPACITY:30}
+    max-image-bytes: ${MAX_IMAGE_BYTES:10485760}
+    max-width: ${MAX_IMAGE_WIDTH:4096}
+    max-height: ${MAX_IMAGE_HEIGHT:4096}
+    min-side: ${MIN_IMAGE_SIDE:3}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{24} - %msg%n"
+  level:
+    com.upsglam.backend: INFO
+    io.r2dbc.postgresql.QUERY: WARN
