@@ -1,0 +1,19 @@
+# SOLO DESARROLLO en la Mac (sin GPU): reemplaza el servicio GPU por un MOCK
+# que NO usa CUDA y marca gpu_name="MOCK-SIN-GPU". NO usar para la evaluación.
+#   docker compose -f docker-compose.dev-mock.yml up --build
+name: upsglam-dev
+services:
+  gpu-service:
+    build: ./tools/gpu-mock
+    expose: ["8000"]
+    networks: [upsglam-net]
+  backend:
+    build: ./Backend_java
+    env_file: .env
+    environment:
+      GPU_SERVICE_URL: http://gpu-service:8000
+    ports: ["8080:8080"]
+    depends_on: [gpu-service]
+    networks: [upsglam-net]
+networks:
+  upsglam-net: {}

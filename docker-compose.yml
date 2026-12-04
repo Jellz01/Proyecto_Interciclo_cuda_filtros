@@ -1,0 +1,59 @@
+# =====================================================================
+# UPSGlam · Despliegue en el servidor con GPU NVIDIA (PC del compañero)
+#   docker compose up -d --build
+# Requisitos: Docker + NVIDIA Container Toolkit (Linux) o Docker Desktop
+# con WSL2 + driver NVIDIA (Windows). Supabase es un servicio externo.
+# =====================================================================
+name: upsglam
+
+services:
+  gpu-service:
+    # Servicio PyCUDA (carpeta del compañero). Contrato: docs/GPU_SERVICE_CONTRACT.md
+    build:
+      context: ./gpu-service
+    container_name: upsglam-gpu
+    env_file: .env
+    environment:
+      GPU_MAX_QUEUE: ${GPU_MAX_QUEUE:-16}
+      MAX_IMAGE_BYTES: ${MAX_IMAGE_BYTES:-10485760}
+    expose:
+      - "8000"            # solo accesible dentro de la red de Compose
+    ports:
+      - "${GPU_PUBLIC_PORT:-8000}:8000"   # opcional: para pruebas directas del compañero
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health',timeout=3).status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    volumes:
+      - ./logs/gpu:/app/logs
+    networks: [upsglam-net]
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./Backend_java
+    container_name: upsglam-backend
+    env_file: .env
+    environment:
+      # Comunicación entre contenedores por NOMBRE DE SERVICIO (no localhost)
+      GPU_SERVICE_URL: http://gpu-service:8000
+    ports:
+      - "8080:8080"       # la app móvil se conecta a http://<IP-del-servidor>:8080
+    depends_on:
+      gpu-service:
+        condition: service_healthy
+    networks: [upsglam-net]
+    restart: unless-stopped
+
+networks:
+  upsglam-net:
+    driver: bridge
