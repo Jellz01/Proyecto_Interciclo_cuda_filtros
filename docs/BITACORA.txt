@@ -1,0 +1,186 @@
+=====================================================================
+UPSGlam · BITÁCORA DE DESARROLLO Y PRUEBAS (Grupo K)
+Registro cronológico de lo que se hizo, cómo se probó y qué se obtuvo.
+Sirve de base para las secciones de pruebas, metodología y análisis del informe.
+Zona horaria: America/Guayaquil (UTC-05:00)
+=====================================================================
+
+---------------------------------------------------------------------
+[2026-12-05 22:05] 1. Diseño de la solución y reparto del trabajo
+---------------------------------------------------------------------
+- Mac (integración): app Flutter, backend Spring WebFlux, Supabase (modelo,
+  Auth, Storage), integración, pruebas funcionales y de carga, documentación.
+- PC con NVIDIA RTX (compañero): kernels PyCUDA, servicio REST Python,
+  CUDA/driver, Docker Compose con GPU, métricas y registros GPU.
+- Se definió un CONTRATO HTTP entre backend y servicio GPU
+  (docs/GPU_SERVICE_CONTRACT.md) para que ambas partes se desarrollen en
+  paralelo: POST /process (multipart), respuesta con request_id, block, grid,
+  threads_total, kernel_launches, gpu_time_ms, gpu_name y PNG en base64.
+- Decisión: procesamiento ASÍNCRONO con identificador de tarea
+  (202 + consulta GET /api/processing/{id}) para no bloquear la app y poder
+  medir colas.
+
+---------------------------------------------------------------------
+[2026-12-05 22:10] 2. Modelo relacional en Supabase (validado localmente)
+---------------------------------------------------------------------
+Qué se hizo: scripts supabase/migrations/001_schema.sql, 002_security_storage.sql,
+003_seed_filters.sql (tablas, PK/FK, CHECK, triggers, RLS, buckets, políticas).
+Prueba: se ejecutaron DOS veces seguidas en PostgreSQL 16 local con un esquema
+auth/storage simulado.
+Resultado: sin errores ambas veces (scripts idempotentes). El trigger
+handle_new_user creó perfiles automáticamente y resolvió un username repetido
+("ana" -> "ana_222222"). El catálogo quedó con 6 filtros.
+Demuestra: integridad del modelo y reproducibilidad de las migraciones.
+
+---------------------------------------------------------------------
+[2026-12-05 22:20] 3. Validación del script de carga k6 (backend simulado)
+---------------------------------------------------------------------
+Qué se hizo: se ejecutó loadtest/upsglam_load.js contra un backend falso local
+(3 niveles cortos) para verificar el flujo login -> envío -> consultas ->
+descarga, la exportación CSV y analyze.py.
+Resultado: el script contabiliza por separado completados, rechazados (429),
+fallidos y timeouts; mide el tiempo completo solo para éxitos; separa las
+métricas HTTP (submit/poll/download) de los procesamientos; analyze.py generó
+tablas por etapa y gráficas.
+Demuestra: el plan de carga es ejecutable y no confunde peticiones HTTP con
+imágenes procesadas.
+
+---------------------------------------------------------------------
+[2026-12-05 23:10] 4. Despliegue del esquema en Supabase real
+---------------------------------------------------------------------
+Proyecto: APP_Interciclo (djtyfrewlfxfbygrhkuc), plan FREE.
+Qué se hizo: se ejecutaron los 3 scripts en el SQL Editor.
+Verificación: select code, name from filters order by sort_order;
+Resultado: 6 filas -> mean, sharpen, laplacian, sobel, emboss, ups_brand.
+Configuración: Auth con claves asimétricas (JWT ES256, validación por JWKS),
+API keys nuevas (sb_publishable / sb_secret), conexión por Session pooler
+(aws-2-us-east-1.pooler.supabase.com:5432, IPv4).
+Nota: el backend se adaptó para claves sb_secret (solo header apikey).
+
+---------------------------------------------------------------------
+[2026-12-05 23:13] 5. Compilación y arranque del backend WebFlux (Mac)
+---------------------------------------------------------------------
+Comando: mvn spring-boot:run (Java 21, Spring Boot 3.4.1)
+Resultado: compiló sin errores. Primer intento falló por "Port 8080 already in
+use" (otro proceso); tras liberarlo: "Netty started on port 8080",
+"Cola de procesamiento iniciada: maxConcurrent=2 queueCapacity=30",
+"Started BackendApplication in 0.848 seconds".
+Observación: aviso de Netty sobre DNS nativo de macOS (no afecta).
+
+---------------------------------------------------------------------
+[2026-12-05 23:14] 6. Autenticación con Supabase Auth e identidad
+---------------------------------------------------------------------
+Pruebas (curl):
+  GET  /api/health                -> {"status":"UP"}
+  POST /api/auth/register         -> 200 con accessToken (JWT ES256),
+                                     refreshToken, userId, emailConfirmationRequired=false
+  POST /api/auth/login + GET /api/me con Bearer
+                                  -> perfil "prueba1" creado por el trigger,
+                                     contadores en 0
+  GET  /api/filters               -> catálogo con params_schema
+Demuestra: registro/inicio de sesión delegados a Supabase Auth, validación de
+la identidad en operaciones protegidas y relación usuario-perfil.
+
+---------------------------------------------------------------------
+[2026-12-05 23:15] 7. Análisis estático de la app Flutter
+---------------------------------------------------------------------
+Comando: flutter pub get && flutter analyze
+Resultado: 0 errores, 24 avisos "info" de estilo (uso de BuildContext tras
+await, ya protegido con context.mounted; guiones bajos múltiples).
+
+---------------------------------------------------------------------
+[2026-12-05 23:17] 8. Flujo completo de procesamiento (con servicio MOCK)
+---------------------------------------------------------------------
+Contexto: la GPU está en la PC del compañero; para probar la integración en la
+Mac se usó tools/gpu-mock (NO usa CUDA, marca gpu_name="MOCK-SIN-GPU" y deja
+las métricas en null; no se usa como evidencia de GPU).
+Prueba: POST /api/processing (escenario_1280x720.jpg, filtro ups_brand,
+intensity=0.8) y GET /api/processing/{id} a los 3 s.
+Resultado:
+  - 202 PENDING -> COMPLETED
+  - parámetros normalizados con valores por defecto (logo_opacity=0.6,
+    logo_position=bottom_right)
+  - original y resultado guardados en Storage bajo {user_id}/{request_id}/
+  - URLs firmadas (1 h) para original y resultado
+  - gpu_metrics guardado con métricas NULL (no se inventan valores)
+  - tiempos: gpuServiceMs=538, totalMs=2428
+Problema encontrado: queueWaitMs = -1.854 ms (negativo).
+Causa: queued_at se registraba DESPUÉS de entregar el trabajo al worker, que
+ya había marcado started_at.
+Corrección: registrar queued_at ANTES de encolar (ProcessingService.enqueue).
+Lección para el informe: las marcas de tiempo deben escribirse en el orden real
+del flujo para que la descomposición del tiempo (cola / servicio GPU / total)
+sea válida.
+
+---------------------------------------------------------------------
+[2026-12-05 23:26] 9. Pruebas funcionales automatizadas — intento 1 (fallido por el script)
+---------------------------------------------------------------------
+Qué se hizo: scripts/pruebas_funcionales.sh contra el backend en la Mac + mock.
+Resultado: el script falló por incompatibilidad con bash 3.2 de macOS
+(arreglos vacíos con "set -u" y "declare -A" no soportados). No fue un fallo
+del sistema: la única comprobación ejecutada (token inválido -> 401) pasó.
+Corrección: script reescrito compatible con bash 3.2.
+
+---------------------------------------------------------------------
+[2026-12-05 23:28] 9b. Pruebas funcionales automatizadas — corrida 2: 51 PASS · 1 FAIL
+---------------------------------------------------------------------
+Evidencia: docs/evidencias/funcionales_20261205_232848.txt
+Único fallo: F-02 "login con contraseña incorrecta" devolvió 400 en vez de 401.
+Causa: Supabase Auth responde 400 (invalid_grant) ante credenciales
+incorrectas y el backend reenviaba ese código.
+Corrección: AuthController traduce 400/401 de login y refresh a 401
+UNAUTHORIZED (credenciales inválidas), manteniendo 400 en el registro.
+
+---------------------------------------------------------------------
+[2026-12-05 23:29] 9c. Pruebas funcionales automatizadas — corrida 3: 52 PASS · 0 FAIL
+---------------------------------------------------------------------
+Evidencia: docs/evidencias/funcionales_20261205_232958.txt
+Entorno: backend en la Mac + Supabase real + servicio GPU SIMULADO (mock).
+Usuarios: A=func_a_1796531398 (076fcd84…), B=func_b_1796531398 (13159974…)
+Resultados por grupo:
+  F-01/F-02 Auth (registro, login, credenciales incorrectas -> 401, perfil) .. 6/6
+  F-03 sin token / token inválido -> 401 ................................. 2/2
+  F-08 archivo no válido -> 415 INVALID_IMAGE_FORMAT
+  F-09 5000x4000 -> 422 IMAGE_DIMENSIONS_EXCEEDED
+  F-10 filtro "blur" -> 400 UNKNOWN_FILTER
+  F-11 kernel_size=4 / strength=99 / parámetro "hack" -> 400 INVALID_PARAMS,
+       y el servicio sigue respondiendo (health 200) ...................... 7/7
+  F-05 seis filtros aceptados (202) y completados (COMPLETED) ............. 12/12
+       tiempo total por solicitud ~1.9–2.4 s (incluye subida del original,
+       cola, servicio simulado ~0.2 s, subida del resultado y URL firmada)
+  F-12 misma Idempotency-Key -> 200 duplicate, mismo requestId ............ 3/3
+  F-13 A (1280x720 sobel) y B (5x5 laplacian) EN PARALELO: cada uno recibe
+       su resultado con sus dimensiones; B consultando la solicitud de A -> 403 . 5/5
+  F-04 A publica el resultado UPS (201), imagen pública descargable (200),
+       aparece primero en el feed de B
+  F-14 doble publicación 409; B publica/edita/elimina lo de A -> 403;
+       A edita su post 200
+  F-16 like (idempotente), comentario, contadores, comentario vacío 400,
+       dueño del post borra comentario ajeno 204 ........................... 14/14
+  F-17 historial de A contiene solo sus 8 solicitudes ...................... 1/1
+  F-18 servicio GPU detenido -> FAILED con GPU_SERVICE_UNAVAILABLE (no se
+       presenta como exitoso); reiniciado -> la siguiente solicitud COMPLETED .. 2/2
+Limitación: con el mock las métricas GPU son NULL (correcto: no se inventan).
+Pendiente con GPU real: valores conocidos (test_known_values.py), uso real de
+GPU en logs, métricas bloque/grid/hilos/tiempo, tiempo real entre 2 sesiones
+en la APK (evidencia en video/capturas).
+
+---------------------------------------------------------------------
+[2026-12-05 23:27] Presentación
+---------------------------------------------------------------------
+Diapositivas creadas (15): objetivo, arquitectura, flujo, modelo, filtros, efecto UPS,
+paralelización, concurrencia, backend reactivo, validación, metodología de carga,
+resultados y hallazgos (con marcadores [COMPLETAR] para datos medidos), demo y cierre.
+
+---------------------------------------------------------------------
+[PENDIENTE] 10. APK en dispositivo Android, tiempo real entre dos sesiones
+---------------------------------------------------------------------
+
+---------------------------------------------------------------------
+[PENDIENTE] 11. Servidor GPU real (Docker Compose + PyCUDA) y pruebas de
+                valores conocidos (test_known_values.py)
+---------------------------------------------------------------------
+
+---------------------------------------------------------------------
+[PENDIENTE] 12. Pruebas de carga, estrés y recuperación con GPU real
+---------------------------------------------------------------------

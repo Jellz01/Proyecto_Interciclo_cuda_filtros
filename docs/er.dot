@@ -1,0 +1,23 @@
+digraph ER {
+  graph [rankdir=LR, fontname="Helvetica", bgcolor="white"];
+  node [shape=plain, fontname="Helvetica", fontsize=10];
+  edge [fontname="Helvetica", fontsize=9, color="#003C71"];
+  auth [label=<<table border="0" cellborder="1" cellspacing="0" bgcolor="#eeeeee"><tr><td bgcolor="#999999"><b>auth.users (Supabase Auth)</b></td></tr><tr><td align="left">id uuid PK</td></tr><tr><td align="left">email, contraseña (gestionada por Supabase)</td></tr></table>>];
+  profiles [label=<<table border="0" cellborder="1" cellspacing="0"><tr><td bgcolor="#003C71"><font color="white"><b>profiles</b></font></td></tr><tr><td align="left">id uuid PK, FK→auth.users</td></tr><tr><td align="left">username text UNIQUE</td></tr><tr><td align="left">full_name, bio, avatar_url</td></tr><tr><td align="left">created_at, updated_at</td></tr></table>>];
+  filters [label=<<table border="0" cellborder="1" cellspacing="0"><tr><td bgcolor="#003C71"><font color="white"><b>filters</b></font></td></tr><tr><td align="left">code text PK</td></tr><tr><td align="left">name, description</td></tr><tr><td align="left">kind enum(CONVOLUTION|TRANSFORM|COMPOSITION)</td></tr><tr><td align="left">params_schema jsonb, enabled</td></tr></table>>];
+  req [label=<<table border="0" cellborder="1" cellspacing="0"><tr><td bgcolor="#003C71"><font color="white"><b>processing_requests</b></font></td></tr><tr><td align="left">id uuid PK</td></tr><tr><td align="left">user_id FK→profiles</td></tr><tr><td align="left">filter_code FK→filters</td></tr><tr><td align="left">params jsonb, status enum</td></tr><tr><td align="left">client_key (UNIQUE con user_id)</td></tr><tr><td align="left">original_path, result_path</td></tr><tr><td align="left">mime, bytes, width, height</td></tr><tr><td align="left">error_code, error_message</td></tr><tr><td align="left">created/queued/started/finished_at</td></tr><tr><td align="left">gpu_service_ms, total_ms</td></tr></table>>];
+  metrics [label=<<table border="0" cellborder="1" cellspacing="0"><tr><td bgcolor="#F2A900"><b>gpu_metrics</b></td></tr><tr><td align="left">request_id PK, FK→processing_requests</td></tr><tr><td align="left">filter_code FK→filters</td></tr><tr><td align="left">image_width, image_height</td></tr><tr><td align="left">block_x/y/z, grid_x/y/z</td></tr><tr><td align="left">threads_total (CHECK = bloque×grid)</td></tr><tr><td align="left">kernel_launches, gpu_time, gpu_time_unit</td></tr><tr><td align="left">status, gpu_name, service_task_id, raw jsonb</td></tr></table>>];
+  posts [label=<<table border="0" cellborder="1" cellspacing="0"><tr><td bgcolor="#003C71"><font color="white"><b>posts</b></font></td></tr><tr><td align="left">id uuid PK</td></tr><tr><td align="left">user_id FK→profiles</td></tr><tr><td align="left">request_id FK UNIQUE→processing_requests</td></tr><tr><td align="left">image_path, caption</td></tr><tr><td align="left">created_at, updated_at</td></tr></table>>];
+  likes [label=<<table border="0" cellborder="1" cellspacing="0"><tr><td bgcolor="#003C71"><font color="white"><b>likes</b></font></td></tr><tr><td align="left">PK (post_id, user_id)</td></tr><tr><td align="left">post_id FK→posts, user_id FK→profiles</td></tr><tr><td align="left">created_at</td></tr></table>>];
+  comments [label=<<table border="0" cellborder="1" cellspacing="0"><tr><td bgcolor="#003C71"><font color="white"><b>comments</b></font></td></tr><tr><td align="left">id uuid PK</td></tr><tr><td align="left">post_id FK→posts, user_id FK→profiles</td></tr><tr><td align="left">content (1–500), created_at</td></tr></table>>];
+  auth -> profiles [label="1 : 1"];
+  profiles -> req [label="1 : N"];
+  filters -> req [label="1 : N"];
+  req -> metrics [label="1 : 0..1"];
+  req -> posts [label="1 : 0..1"];
+  profiles -> posts [label="1 : N"];
+  posts -> likes [label="1 : N"];
+  profiles -> likes [label="1 : N"];
+  posts -> comments [label="1 : N"];
+  profiles -> comments [label="1 : N"];
+}

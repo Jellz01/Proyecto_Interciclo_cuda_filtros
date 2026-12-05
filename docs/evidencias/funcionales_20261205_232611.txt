@@ -1,0 +1,28 @@
+===== UPSGlam · Pruebas funcionales · Sat  5 Dec 2026 23:26:11 -05 · BASE_URL=http://localhost:8080 =====
+GPU: {"service":"upsglam-backend","status":"UP"}
+\n[F-01/F-02] Registro e inicio de sesión (Supabase Auth)
+  ❌ FAIL F-01 · registro usuario A (esperado=200 obtenido=)
+  ❌ FAIL F-01 · registro usuario B (esperado=200 obtenido=)
+  ❌ FAIL F-02 · login A (esperado=200 obtenido=)
+  ❌ FAIL F-02 · login B (esperado=200 obtenido=)
+  ❌ FAIL F-02 · login con contraseña incorrecta rechazado (esperado=401 obtenido=)
+  perfil A: 
+  ✅ PASS F-01 · perfil creado y vinculado (GET /api/me) (esperado= obtenido=)
+\n[F-03] Operación protegida sin token / token inválido
+  ❌ FAIL F-03 · GET /api/me sin token (esperado=401 obtenido=)
+  ✅ PASS F-03 · GET /api/me token inválido (esperado=401 obtenido=401)
+\n[F-08..F-11] Entradas inválidas (deben rechazarse ANTES de la GPU)
+  {"status":401,"code":"UNAUTHORIZED","message":"Token ausente, inválido o expirado. Inicie sesión nuevamente.","path":"/api/me"}
+  ❌ FAIL F-08 · archivo no válido (esperado=415 obtenido=)
+  {"status":401,"code":"UNAUTHORIZED","message":"Token ausente, inválido o expirado. Inicie sesión nuevamente.","path":"/api/me"}
+  ❌ FAIL F-09 · imagen que supera los límites (5000x4000) (esperado=422 obtenido=)
+  {"status":401,"code":"UNAUTHORIZED","message":"Token ausente, inválido o expirado. Inicie sesión nuevamente.","path":"/api/me"}
+  ❌ FAIL F-10 · filtro desconocido (esperado=400 obtenido=)
+  {"status":401,"code":"UNAUTHORIZED","message":"Token ausente, inválido o expirado. Inicie sesión nuevamente.","path":"/api/me"}
+  ❌ FAIL F-11 · parámetro fuera de regla (kernel par) (esperado=400 obtenido=)
+  {"status":401,"code":"UNAUTHORIZED","message":"Token ausente, inválido o expirado. Inicie sesión nuevamente.","path":"/api/me"}
+  ❌ FAIL F-11 · parámetro fuera de rango (esperado=400 obtenido=)
+  {"status":401,"code":"UNAUTHORIZED","message":"Token ausente, inválido o expirado. Inicie sesión nuevamente.","path":"/api/me"}
+  ❌ FAIL F-11 · parámetro no permitido (esperado=400 obtenido=)
+  ❌ FAIL F-11 · servicio continúa (health) (esperado=200 obtenido=)
+\n[F-05] Seis filtros con imagen representativa (usuario A)

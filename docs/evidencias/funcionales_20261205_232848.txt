@@ -1,0 +1,99 @@
+===== UPSGlam · Pruebas funcionales · Sat  5 Dec 2026 23:28:48 -05 · BASE_URL=http://localhost:8080 =====
+GPU: {"service":"upsglam-backend","status":"UP"}
+
+[F-01/F-02] Registro e inicio de sesión (Supabase Auth)
+  ✅ PASS F-01 · registro usuario A (esperado=200 obtenido=200)
+  ✅ PASS F-01 · registro usuario B (esperado=200 obtenido=200)
+  ✅ PASS F-02 · login A (esperado=200 obtenido=200)
+  ✅ PASS F-02 · login B (esperado=200 obtenido=200)
+  ❌ FAIL F-02 · login con contraseña incorrecta rechazado (esperado=401 obtenido=400)
+  perfil A: {"id":"7132b80e-3250-4313-9f56-2255c0ff6519","username":"fa1796531328","fullName":"","bio":null,"avatarUrl":null,"createdAt":"2026-12-06T04:28:49.166129Z","postCount":0,"requestCount":0,"completedCount":0,"email":"func_a_1796531328@upsglam.test"}
+  ✅ PASS F-01 · perfil creado y vinculado (GET /api/me) (esperado=7132b80e-3250-4313-9f56-2255c0ff6519 obtenido=7132b80e-3250-4313-9f56-2255c0ff6519)
+
+[F-03] Operación protegida sin token / token inválido
+  ✅ PASS F-03 · GET /api/me sin token (esperado=401 obtenido=401)
+  ✅ PASS F-03 · GET /api/me token inválido (esperado=401 obtenido=401)
+
+[F-08..F-11] Entradas inválidas (deben rechazarse ANTES de la GPU)
+  {"timestamp":"2026-12-05T23:28:51.379903-05:00","status":415,"code":"INVALID_IMAGE_FORMAT","message":"Formato no válido: solo se aceptan imágenes PNG o JPEG reales","path":"/api/processing"}
+  ✅ PASS F-08 · archivo no válido (esperado=415 obtenido=415)
+  {"timestamp":"2026-12-05T23:28:51.656019-05:00","status":422,"code":"IMAGE_DIMENSIONS_EXCEEDED","message":"La imagen mide 5000x4000 px; el máximo es 4096x4096 px","path":"/api/processing","details":[5000,4000]}
+  ✅ PASS F-09 · imagen que supera los límites (5000x4000) (esperado=422 obtenido=422)
+  {"timestamp":"2026-12-05T23:28:51.861805-05:00","status":400,"code":"UNKNOWN_FILTER","message":"Filtro desconocido o deshabilitado: 'blur'","path":"/api/processing"}
+  ✅ PASS F-10 · filtro desconocido (esperado=400 obtenido=400)
+  {"timestamp":"2026-12-05T23:28:52.137151-05:00","status":400,"code":"INVALID_PARAMS","message":"Parámetros no permitidos para el filtro 'mean'","path":"/api/processing","details":["kernel_size debe ser impar"]}
+  ✅ PASS F-11 · parámetro fuera de regla (kernel par) (esperado=400 obtenido=400)
+  {"timestamp":"2026-12-05T23:28:52.351662-05:00","status":400,"code":"INVALID_PARAMS","message":"Parámetros no permitidos para el filtro 'sharpen'","path":"/api/processing","details":["strength > 5.0"]}
+  ✅ PASS F-11 · parámetro fuera de rango (esperado=400 obtenido=400)
+  {"timestamp":"2026-12-05T23:28:52.569179-05:00","status":400,"code":"INVALID_PARAMS","message":"Parámetros no permitidos para el filtro 'mean'","path":"/api/processing","details":["Parámetro no permitido para 'mean': hack"]}
+  ✅ PASS F-11 · parámetro no permitido (esperado=400 obtenido=400)
+  ✅ PASS F-11 · servicio continúa (health) (esperado=200 obtenido=200)
+
+[F-05] Seis filtros con imagen representativa (usuario A)
+  ✅ PASS F-05 · mean aceptado (esperado=202 obtenido=202)
+  ✅ PASS F-05 · sharpen aceptado (esperado=202 obtenido=202)
+  ✅ PASS F-05 · laplacian aceptado (esperado=202 obtenido=202)
+  ✅ PASS F-05 · sobel aceptado (esperado=202 obtenido=202)
+  ✅ PASS F-05 · emboss aceptado (esperado=202 obtenido=202)
+  ✅ PASS F-05 · ups_brand aceptado (esperado=202 obtenido=202)
+  mean -> COMPLETED · gpu=MOCK-SIN-GPU block= grid= hilos= gpu_ms= total_ms=2654.28 id=56417ea7-e08d-44f3-8be6-70aa4980a604
+  ✅ PASS F-05 · mean completado (esperado=COMPLETED obtenido=COMPLETED)
+  sharpen -> COMPLETED · gpu=MOCK-SIN-GPU block= grid= hilos= gpu_ms= total_ms=2377.81 id=0304821c-ee3d-459d-901d-d35d5fe2d8e8
+  ✅ PASS F-05 · sharpen completado (esperado=COMPLETED obtenido=COMPLETED)
+  laplacian -> COMPLETED · gpu=MOCK-SIN-GPU block= grid= hilos= gpu_ms= total_ms=2441.005 id=10aa7c8d-ac20-469e-b3d3-f1ae7ef5e447
+  ✅ PASS F-05 · laplacian completado (esperado=COMPLETED obtenido=COMPLETED)
+  sobel -> COMPLETED · gpu=MOCK-SIN-GPU block= grid= hilos= gpu_ms= total_ms=2094.673 id=2eccf0ee-85df-420e-81bf-b28fa48eaeb5
+  ✅ PASS F-05 · sobel completado (esperado=COMPLETED obtenido=COMPLETED)
+  emboss -> COMPLETED · gpu=MOCK-SIN-GPU block= grid= hilos= gpu_ms= total_ms=1916.882 id=ed5e55c7-f61b-4ea0-8b68-d003fc7b3fa4
+  ✅ PASS F-05 · emboss completado (esperado=COMPLETED obtenido=COMPLETED)
+  ups_brand -> COMPLETED · gpu=MOCK-SIN-GPU block= grid= hilos= gpu_ms= total_ms=2005.811 id=2fa9512b-0945-4752-b1a9-6bb90cee4bf8
+  ✅ PASS F-05 · ups_brand completado (esperado=COMPLETED obtenido=COMPLETED)
+
+[F-12] Prevención de envío duplicado (Idempotency-Key)
+  ✅ PASS F-12 · primer envío aceptado (esperado=202 obtenido=202)
+  ✅ PASS F-12 · segundo envío detectado como duplicado (esperado=200 obtenido=200)
+  ✅ PASS F-12 · mismo requestId (esperado=4507187d-2ce8-40b7-b0f5-ee00f3986a2f obtenido=4507187d-2ce8-40b7-b0f5-ee00f3986a2f)
+
+[F-13] Aislamiento: A y B envían imágenes distintas simultáneamente
+  A envió e534a10f-32cc-4a21-b573-9b19f35eb40a (1280x720, sobel) · B envió b6aced63-bbf0-41a2-b151-d83b3ddb8914 (5x5, laplacian) en paralelo
+  ✅ PASS F-13 · A recibe su resultado (esperado=COMPLETED obtenido=COMPLETED)
+  ✅ PASS F-13 · B recibe su resultado (esperado=COMPLETED obtenido=COMPLETED)
+  ✅ PASS F-13 · resultado de A es de A (1280 px) (esperado=7132b80e-3250-4313-9f56-2255c0ff6519|1280 obtenido=7132b80e-3250-4313-9f56-2255c0ff6519|1280)
+  ✅ PASS F-13 · resultado de B es de B (5 px) (esperado=04fe8636-1057-44eb-9ccc-ba7ae4262da5|5 obtenido=04fe8636-1057-44eb-9ccc-ba7ae4262da5|5)
+  ✅ PASS F-13 · B no puede ver la solicitud de A (esperado=403 obtenido=403)
+
+[F-04/F-14/F-16] Publicación, permisos sobre posts, likes y comentarios
+  ✅ PASS F-04 · A publica su resultado UPS (esperado=201 obtenido=201)
+  ✅ PASS F-04 · imagen pública descargable (esperado=200 obtenido=200)
+  ✅ PASS F-04 · aparece en el feed (esperado=0c23867c-fe85-48b6-b966-1859c8689f34 obtenido=0c23867c-fe85-48b6-b966-1859c8689f34)
+  ✅ PASS F-14 · A no puede publicar dos veces (esperado=409 obtenido=409)
+  ✅ PASS F-14 · B no puede publicar resultado de A (esperado=403 obtenido=403)
+  ✅ PASS F-14 · B no puede editar post de A (esperado=403 obtenido=403)
+  ✅ PASS F-14 · B no puede eliminar post de A (esperado=403 obtenido=403)
+  ✅ PASS F-14 · A sí puede editar su post (esperado=200 obtenido=200)
+  ✅ PASS F-16 · B da like (esperado=200|1 obtenido=200|1)
+  ✅ PASS F-16 · like idempotente (esperado=200|1 obtenido=200|1)
+  ✅ PASS F-16 · B comenta (esperado=201 obtenido=201)
+  ✅ PASS F-16 · A ve el comentario y el contador (esperado=1|1 obtenido=1|1)
+  ✅ PASS F-16 · comentario vacío rechazado (esperado=400 obtenido=400)
+  ✅ PASS F-16 · dueño del post puede borrar comentario ajeno (esperado=204 obtenido=204)
+  (Tiempo real: ver GET /api/events en la APK con dos sesiones abiertas — evidencia en video/capturas)
+
+[F-17] Historial y métricas del usuario autenticado
+  ✅ PASS F-17 · historial de A contiene solo solicitudes de A (esperado=8 obtenido=8)
+  e534a10f-32cc-4a21-b573-9b19f35eb40a sobel      COMPLETED  block=None grid=None hilos=None gpu_ms=None err=None
+  4507187d-2ce8-40b7-b0f5-ee00f3986a2f mean       COMPLETED  block=None grid=None hilos=None gpu_ms=None err=None
+  2fa9512b-0945-4752-b1a9-6bb90cee4bf8 ups_brand  COMPLETED  block=None grid=None hilos=None gpu_ms=None err=None
+  ed5e55c7-f61b-4ea0-8b68-d003fc7b3fa4 emboss     COMPLETED  block=None grid=None hilos=None gpu_ms=None err=None
+  2eccf0ee-85df-420e-81bf-b28fa48eaeb5 sobel      COMPLETED  block=None grid=None hilos=None gpu_ms=None err=None
+  10aa7c8d-ac20-469e-b3d3-f1ae7ef5e447 laplacian  COMPLETED  block=None grid=None hilos=None gpu_ms=None err=None
+  0304821c-ee3d-459d-901d-d35d5fe2d8e8 sharpen    COMPLETED  block=None grid=None hilos=None gpu_ms=None err=None
+  56417ea7-e08d-44f3-8be6-70aa4980a604 mean       COMPLETED  block=None grid=None hilos=None gpu_ms=None err=None
+
+[F-18] Recuperación tras fallo del servicio GPU
+  ✅ PASS F-18 · solicitud con GPU caída queda FAILED (no exitosa) (esperado=FAILED obtenido=FAILED)
+  error registrado: GPU_SERVICE_UNAVAILABLE
+  ✅ PASS F-18 · solicitud válida posterior se completa (esperado=COMPLETED obtenido=COMPLETED)
+
+===== RESUMEN: 51 PASS · 1 FAIL · evidencia: docs/evidencias/funcionales_20261205_232848.txt =====
+Usuarios de prueba: A=func_a_1796531328@upsglam.test (7132b80e-3250-4313-9f56-2255c0ff6519)  B=func_b_1796531328@upsglam.test (04fe8636-1057-44eb-9ccc-ba7ae4262da5)  post=0c23867c-fe85-48b6-b966-1859c8689f34

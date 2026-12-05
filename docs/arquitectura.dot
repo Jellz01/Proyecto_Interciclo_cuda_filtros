@@ -1,0 +1,20 @@
+digraph A {
+  graph [rankdir=LR, fontname="Helvetica", compound=true];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#e8eef5"];
+  edge [fontname="Helvetica", fontsize=9];
+  app [label="App Flutter (APK Android)\nURL de API configurable", fillcolor="#F2A900"];
+  k6 [label="k6 (carga/estrés/recuperación)\nMac en la misma LAN"];
+  subgraph cluster_srv { label="Servidor con GPU NVIDIA · Docker Compose · red upsglam-net"; style=dashed;
+    be [label="backend (Spring WebFlux :8080)\nAuth JWT · cola acotada · SSE\nR2DBC · WebClient", fillcolor="#003C71", fontcolor=white];
+    gpu [label="gpu-service (FastAPI :8000)\nPyCUDA · 1 contexto CUDA\ncola FIFO · eventos CUDA", fillcolor="#76b900", fontcolor=white];
+  }
+  subgraph cluster_sb { label="Supabase (servicio externo)"; style=dashed;
+    auth [label="Supabase Auth"]; pg [label="PostgreSQL\n(modelo + RLS)"]; st [label="Storage\nprivado / público"]; }
+  app -> be [label="REST + SSE (HTTP LAN)"];
+  k6 -> be [label="mismos endpoints"];
+  be -> gpu [label="http://gpu-service:8000/process"];
+  be -> auth [label="signup/login/logout · JWKS"];
+  be -> pg [label="R2DBC (no bloqueante)"];
+  be -> st [label="subir/copiar/firmar URLs"];
+  app -> st [label="descarga por URL\nfirmada / pública", style=dotted];
+}
