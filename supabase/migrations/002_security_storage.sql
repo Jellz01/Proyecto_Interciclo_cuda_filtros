@@ -69,12 +69,12 @@ create policy comments_delete on public.comments for delete to authenticated
 --                     ruta: {user_id}/{post_id}.png
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('upsglam-private','upsglam-private', false, 10485760, array['image/png','image/jpeg'])
+values ('upsglam-private','upsglam-private', false, 52428800, array['image/png','image/jpeg'])
 on conflict (id) do update set public = excluded.public,
   file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('upsglam-public','upsglam-public', true, 10485760, array['image/png','image/jpeg'])
+values ('upsglam-public','upsglam-public', true, 52428800, array['image/png','image/jpeg'])
 on conflict (id) do update set public = excluded.public,
   file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 

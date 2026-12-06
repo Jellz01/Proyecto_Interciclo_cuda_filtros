@@ -1,5 +1,6 @@
 package com.upsglam.backend.processing;
 
+import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.upsglam.backend.config.AppProperties;
@@ -31,7 +32,11 @@ public class GpuClient {
 
     public GpuClient(@Qualifier("gpuWebClient") WebClient http, ObjectMapper om, AppProperties props) {
         this.http = http;
-        this.om = om;
+        // Copia propia del ObjectMapper: el PNG en base64 de una foto grande (p. ej. 12 MP con
+        // nitidez) supera el límite por defecto de Jackson de 20 M caracteres por texto.
+        this.om = om.copy();
+        this.om.getFactory().setStreamReadConstraints(
+                StreamReadConstraints.builder().maxStringLength(100_000_000).build());
         this.cfg = props.gpu();
     }
 
