@@ -1,6 +1,6 @@
-fastapi==0.115.6
-uvicorn==0.34.0
-python-multipart==0.0.20
-pillow==11.1.0
-numpy==2.2.1
-pycuda==2024.1.2
+# Versiones fijadas para reproducibilidad
+numpy==2.2.6
+pillow==11.3.0
+flask==3.1.2
+gunicorn==23.0.0
+pycuda==2026.1

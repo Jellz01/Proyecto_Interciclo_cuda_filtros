@@ -1,7 +1,18 @@
 # Contrato: Backend WebFlux ⇄ Servicio GPU (PyCUDA)
 
 El backend llama al servicio **por el nombre del servicio de Docker Compose**: `http://gpu-service:8000` (nunca `localhost`).
-La carpeta `gpu-service/` contiene una implementación de referencia que cumple este contrato (FastAPI + 6 kernels propios en CUDA C vía PyCUDA). El compañero puede usarla, adaptarla con sus kernels de las prácticas o reemplazarla, **siempre que se mantenga este contrato**.
+La carpeta `gpu-service/` contiene el servicio del compañero (Flask + gunicorn, kernels propios en `gpu-service/app/kernels.cu` vía PyCUDA). El endpoint `POST /process` está implementado en `gpu-service/app/contract.py`, que traduce los códigos de Supabase a los filtros del servicio y usa la misma cola FIFO y el mismo hilo GPU que el resto de la API:
+
+| Código del contrato | Filtro del servicio | Parámetros |
+|---|---|---|
+| `mean` | `media` | `kernel_size` |
+| `sharpen` | `nitidez` | `strength` → `amount` |
+| `laplacian` | `laplaciano` | `neighbors` → `variant`, `mode=abs` |
+| `sobel` | `sobel` | `scale` |
+| `emboss` | `relieve` | `strength` |
+| `ups_brand` | `ups` | `intensity`, `logo_opacity`, `logo_position` (+ franja institucional) |
+
+Pruebas: `docker compose exec gpu-service python -m pytest -v` (valores conocidos de cada kernel en GPU + oráculo NumPy + contrato en `tests/test_contract.py`).
 
 ## `GET /health`
 - `200` → `{"status":"UP","gpu":"NVIDIA GeForce RTX ...","compute_capability":"8.6","driver_version":...,"cuda_version":"12.4","queued":0,"max_queue":16}`
@@ -65,10 +76,10 @@ En fallos anteriores al lanzamiento las métricas van en `null` → quedan como 
 
 Si se cambian códigos o rangos, actualizar **ambos**: la tabla `filters` (SQL) y el servicio.
 
-## Política de concurrencia (servicio GPU de referencia)
-- FastAPI recibe solicitudes concurrentes; un **único hilo dueño del contexto CUDA** ejecuta los kernels **en serie** (FIFO).
-- Cola acotada `GPU_MAX_QUEUE` (def. 16) → `503 QUEUE_FULL` al llenarse.
+## Política de concurrencia (servicio GPU)
+- gunicorn (1 proceso, 32 hilos) recibe solicitudes concurrentes; un **único hilo dueño del contexto CUDA** ejecuta los kernels **en serie** (FIFO).
+- Cola acotada `GPU_MAX_QUEUE` (def. 16, variable `QUEUE_MAX` del contenedor) → `503 QUEUE_FULL` al llenarse.
 - El backend añade su propia cola (`PROCESSING_QUEUE_CAPACITY`) y limita los envíos simultáneos al servicio (`PROCESSING_MAX_CONCURRENT`, def. 2): mientras un kernel corre, la siguiente imagen ya se está transfiriendo/decodificando.
 
 ## Registros
-Cada procesamiento escribe una línea JSON en `logs/gpu_requests.log` (montado en `./logs/gpu` del host) con `request_id`, `task_id`, `user_id`, filtro, parámetros, tamaño, `block`, `grid`, `threads_total`, `gpu_time_ms` y nombre de GPU → evidencia de **uso real de GPU por solicitud identificable**, contrastable con la tabla `gpu_metrics`.
+Cada evento se escribe como una línea JSON en `logs/gpu/gpu-service.jsonl` del host. El `request_id` del backend se guarda como `correlation_id` de la tarea: `task_queued`, `kernel_launch` (por kernel: `block`, `grid`, `threads`) y `task_completed` (`block_dim`, `grid_dim`, `threads_launched`, `gpu_time_ms`, `h2d_ms`, `d2h_ms`) llevan el mismo `task_id`. Buscar con `grep <request_id> logs/gpu/gpu-service.jsonl` → evidencia de **uso real de GPU por solicitud identificable**, contrastable con la tabla `gpu_metrics`.

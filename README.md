@@ -47,7 +47,7 @@ docker compose up -d --build
 docker compose ps         # gpu-service (healthy) y backend
 curl http://localhost:8080/api/health
 docker compose logs -f backend gpu-service
-docker compose exec gpu-service python3 test_known_values.py   # pruebas de valores conocidos en GPU
+docker compose exec gpu-service python -m pytest -v            # kernels en GPU con valores conocidos + contrato
 ```
 - El backend llama a la GPU con `GPU_SERVICE_URL=http://gpu-service:8000` (**nombre del servicio**, red `upsglam-net`; nunca `localhost`).
 - Solo el puerto **8080** necesita ser accesible desde el teléfono. En Windows abrir el puerto en el firewall:
@@ -84,7 +84,7 @@ Escenario fijo: `escenario_1280x720.jpg`, filtro `mean`, `kernel_size=9` (convol
 - **Aislamiento**: cada solicitud tiene UUID propio; rutas de Storage `{user_id}/{request_id}/…`; el servicio GPU debe devolver el mismo `request_id`; toda consulta filtra por propietario (403 si es ajena) y RLS protege acceso directo.
 - **Fallos**: entradas inválidas se rechazan antes de la GPU (mensajes claros); fallos de GPU/timeout → `FAILED` con `error_code`; métricas no disponibles quedan `NULL` (nunca inventadas); al reiniciar, solicitudes en curso pasan a `FAILED BACKEND_RESTART`. El servicio sigue atendiendo (prueba de recuperación).
 - **Archivos temporales y fallidos**: el backend no escribe a disco (bytes en memoria, límite `MAX_IMAGE_BYTES`); multipart > 16 MB se rechaza. El original se guarda en `upsglam-private` antes de procesar (evidencia del historial aunque falle); si falla, no se sube resultado. La copia pública se crea solo al publicar y se elimina al borrar el post.
-- **Métricas GPU**: bloque, grid, hilos (= ∏bloque · ∏grid, verificado por CHECK), lanzamientos, tiempo con eventos CUDA y sincronización, nombre de GPU → tabla `gpu_metrics`, logs `PROCESS requestId=…` (backend) y `logs/gpu/gpu_requests.log` (servicio).
+- **Métricas GPU**: bloque, grid, hilos (= ∏bloque · ∏grid, verificado por CHECK), lanzamientos, tiempo con eventos CUDA y sincronización, nombre de GPU → tabla `gpu_metrics`, logs `PROCESS requestId=…` (backend) y `logs/gpu/gpu-service.jsonl` (servicio, `correlation_id` = `requestId`).
 
 ## 7. Entorno (completar en el servidor)
 | Componente | Versión |
@@ -93,8 +93,8 @@ Escenario fijo: `escenario_1280x720.jpg`, filtro `mean`, `kernel_size=9` (convol
 | CPU / RAM | |
 | Sistema operativo | |
 | Controlador NVIDIA | |
-| CUDA (imagen `nvidia/cuda:12.4.1-devel-ubuntu22.04`) | 12.4 |
-| Python / PyCUDA | 3.10 / 2024.1.2 |
+| CUDA (imagen `nvidia/cuda:13.4.3-cudnn-devel-ubuntu24.04`) | 13.4 |
+| Python / PyCUDA | 3.12 / 2026.1 |
 | Java / Spring Boot | 21 / 3.4.1 |
 | Flutter / Dart | `flutter --version` |
 | Docker / Compose | `docker version` |

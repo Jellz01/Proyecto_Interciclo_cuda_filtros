@@ -16,7 +16,7 @@ public class WebClientConfig {
 
     private static ExchangeStrategies bigBuffers() {
         return ExchangeStrategies.builder()
-                .codecs(c -> c.defaultCodecs().maxInMemorySize(64 * 1024 * 1024))
+                .codecs(c -> c.defaultCodecs().maxInMemorySize(128 * 1024 * 1024)) // PNG base64 de hasta 4096x4096
                 .build();
     }
 

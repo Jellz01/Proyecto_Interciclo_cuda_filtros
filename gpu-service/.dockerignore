@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.idea/
+.vscode/
+data/
+logs/
+evidence/
+sample_images/
+.pytest_cache/
