@@ -4,13 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../main.dart';
-import 'create.dart' show askText;
+import 'create.dart';
+import 'profile.dart';
 
 /// Feed cronológico con likes y comentarios en tiempo real (SSE del backend).
 class FeedScreen extends StatefulWidget {
   final String? userId; // si se indica, muestra solo publicaciones de ese usuario
   final String title;
-  const FeedScreen({super.key, this.userId, this.title = 'UPSGlam'});
+  final bool home; // pantalla de inicio: cámara (filtros), perfil y botón para publicar
+  const FeedScreen({super.key, this.userId, this.title = 'UPSGlam', this.home = false});
 
   @override
   State<FeedScreen> createState() => _FeedScreenState();
@@ -60,6 +62,10 @@ class _FeedScreenState extends State<FeedScreen> {
     });
   }
 
+  void _openCamera() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateScreen())).then((_) => _load(reset: true));
+  }
+
   Future<void> _load({bool reset = false}) async {
     if (_loading) return;
     setState(() => _loading = true);
@@ -86,7 +92,32 @@ class _FeedScreenState extends State<FeedScreen> {
   @override
   Widget build(BuildContext context) {
     return GlassScaffold(
-      appBar: AppBar(title: Text(widget.title), ),
+      appBar: AppBar(
+        leading: widget.home
+            ? IconButton(icon: const Icon(Icons.photo_camera_outlined, size: 28), tooltip: 'Filtros', onPressed: _openCamera)
+            : null,
+        centerTitle: widget.home,
+        title: widget.home
+            ? const Text('UPSGlam', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: -1))
+            : Text(widget.title),
+        actions: [
+          if (widget.home)
+            IconButton(
+              icon: const Icon(Icons.account_circle_outlined, size: 28),
+              tooltip: 'Perfil',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen())).then((_) => _load(reset: true)),
+            ),
+        ],
+      ),
+      floatingActionButton: widget.home
+          ? FloatingActionButton.extended(
+              onPressed: _openCamera,
+              backgroundColor: upsGold,
+              foregroundColor: upsNavy,
+              icon: const Icon(Icons.add_a_photo_rounded),
+              label: const Text('Publicar', style: TextStyle(fontWeight: FontWeight.w800)),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: () => _load(reset: true),
         child: Column(children: [
@@ -97,7 +128,7 @@ class _FeedScreenState extends State<FeedScreen> {
             ),
           Expanded(
             child: _posts.isEmpty && !_loading
-                ? ListView(children: const [SizedBox(height: 200), Center(child: Text('Aún no hay publicaciones'))])
+                ? ListView(children: const [SizedBox(height: 200), Center(child: Text('Aún no hay publicaciones · toca 📷 para crear la primera'))])
                 : NotificationListener<ScrollNotification>(
                     onNotification: (n) {
                       if (_hasMore && n.metrics.pixels > n.metrics.maxScrollExtent - 400) _load();
