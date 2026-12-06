@@ -72,7 +72,7 @@ La URL también se cambia desde la app (⚙️ en el login o en Perfil → *Guar
 - Carga / estrés / recuperación (k6, `brew install k6`):
 ```bash
 cd loadtest
-SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... python3 create_users.py 20      # usuarios de prueba confirmados
+BASE_URL=http://<IP>:8080 python3 create_users.py 20      # usuarios de prueba (vía API)
 k6 run -e MODE=smoke -e BASE_URL=http://<IP>:8080 upsglam_load.js            # imprime SHA256 de referencia
 BASE_URL=http://<IP>:8080 REF_SHA256=<hash> ./run_all.sh                      # warmup+3 niveles x2, estrés, recuperación, análisis
 ```

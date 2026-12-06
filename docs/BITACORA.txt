@@ -173,7 +173,58 @@ paralelización, concurrencia, backend reactivo, validación, metodología de ca
 resultados y hallazgos (con marcadores [COMPLETAR] para datos medidos), demo y cierre.
 
 ---------------------------------------------------------------------
-[PENDIENTE] 10. APK en dispositivo Android, tiempo real entre dos sesiones
+[2026-12-05 23:37] GitHub
+---------------------------------------------------------------------
+Repositorio: https://github.com/Jellz01/Proyecto_Interciclo_cuda_filtros
+Verificado antes del push que .env y _to_delete/ (copia de credenciales) NO se
+suben (.gitignore) y que ningún archivo versionado contiene claves.
+
+---------------------------------------------------------------------
+[2026-12-05 23:50 – 2026-12-06 00:08] APK y emulador Android
+---------------------------------------------------------------------
+- Android Studio + SDK 36; emulador Pixel 7, Android 15 (API 35, arm64).
+- flutter build apk --release -> app-release.apk generado.
+- flutter run en el emulador con API_URL=http://10.0.2.2:8080 (alias del host).
+- Rediseño visual "glass" (fondo degradado UPS, paneles translúcidos con
+  desenfoque, barra de navegación flotante). Error de sintaxis (paréntesis
+  extra en auth.dart) detectado por flutter analyze y corregido.
+- Se desactivó el efecto "stretch" de Android 12+ al desplazar (GlassScrollBehavior).
+- Usuarios de demostración: joseph@upsglam.test y fabian@upsglam.test.
+
+---------------------------------------------------------------------
+[2026-12-06 00:10] Ensayo de k6 contra el MOCK (no es evidencia de GPU)
+---------------------------------------------------------------------
+Objetivo: validar el plan de carga, la autenticación, la verificación automática
+y el análisis antes de correrlo contra el servidor con GPU real.
+Problemas y soluciones:
+  - create_users.py falló con CERTIFICATE_VERIFY_FAILED (Python de python.org
+    sin certificados). Se cambió a registrar usuarios por la API del backend
+    (/api/auth/register), el mismo camino que la app.
+  - k6 abortó con 401 porque los usuarios aún no existían.
+  - Se elevó el rate limit de sign-ins de Supabase Auth para las corridas repetidas.
+Smoke: 3/3 completados; los 3 resultados con el MISMO SHA-256
+  (cb27f71a…65f7) -> salida determinista, sirve como referencia.
+Mini-carga (calentamiento 15 s, niveles de 30 s):
+  etapa   VU  solicitudes  ok  mediana_ms  p95_ms  ok/s   cola_mediana_ms  servicio_gpu_ms
+  L1       4      29       29     4234      5731   0.88        229              520
+  L2       8      47       47     5163      8220   1.38       1083              500
+  L3      16      56       56    10217     12943   1.40       5951              467
+  0 errores, 0 rechazos, 0 errores de correspondencia.
+Observación (hipótesis a confirmar con GPU real): el throughput se satura en
+~1.4 procesamientos/s entre 8 y 16 usuarios mientras el tiempo del servicio
+(~0.5 s, mock) se mantiene constante; lo que crece es la ESPERA EN COLA
+(229 -> 5951 ms). Con 2 envíos simultáneos y 0.5 s de servicio cabrían ~4/s,
+así que el límite está en el resto de la etapa del worker: subida del resultado
+a Supabase Storage y escrituras en PostgreSQL remoto (plan gratuito) dentro de
+la misma ranura de concurrencia. Las métricas HTTP lo respaldan: submit ~1.3 s y
+descarga ~1.1 s de mediana, dominadas por la red hacia Supabase.
+Mejora candidata: sacar la subida del resultado y la persistencia fuera de la
+ranura de la GPU (o aumentar PROCESSING_MAX_CONCURRENT) y medir de nuevo.
+Nota: la gráfica "% no exitosas" salía sin escala con todos los valores en 0;
+se corrigió analyze.py.
+
+---------------------------------------------------------------------
+[PENDIENTE] 10. Tiempo real entre dos sesiones en la APK (capturas/video)
 ---------------------------------------------------------------------
 
 ---------------------------------------------------------------------
