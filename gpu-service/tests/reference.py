@@ -1,0 +1,220 @@
+"""Implementaciones de referencia en NumPy (ORÁCULO DE PRUEBAS).
+
+Solo se usan en las pruebas para comparar los valores que producen los kernels
+(antes del recorte). El servicio NUNCA las usa para procesar solicitudes.
+Reproducen exactamente la semántica de kernels.cu: bordes replicados, float32,
+redondeo half-to-even (rintf == np.rint) y recorte final a [0,255].
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.filters import mask_gaussian, mask_laplacian, mask_mean, mask_sharpen, ups_layout  # noqa: E402
+
+F = np.float32
+
+
+def correlate(src: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """Correlación 2D con bordes replicados. src: (H,W) o (H,W,C) uint8 -> float32."""
+    k = mask.shape[0]
+    r = k // 2
+    a = src.astype(F)
+    if a.ndim == 2:
+        a = a[..., None]
+    p = np.pad(a, ((r, r), (r, r), (0, 0)), mode="edge")
+    h, w = a.shape[:2]
+    out = np.zeros_like(a, dtype=F)
+    for ky in range(k):
+        for kx in range(k):
+            out += F(mask[ky, kx]) * p[ky:ky + h, kx:kx + w]
+    return out[..., 0] if src.ndim == 2 else out
+
+
+def sobel_rgb(img: np.ndarray, gain: float) -> np.ndarray:
+    """Sobel por canal: gain * sqrt(Gx^2+Gy^2) / 4."""
+    gx = correlate(img, np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], F))
+    gy = correlate(img, np.array([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], F))
+    return (F(gain) * np.sqrt(gx * gx + gy * gy) * F(0.25)).astype(F)
+
+
+def luminance(img: np.ndarray) -> np.ndarray:
+    a = img.astype(F)
+    return (F(0.299) * a[..., 0] + F(0.587) * a[..., 1] + F(0.114) * a[..., 2]).astype(F)
+
+
+def _gray3(v: np.ndarray) -> np.ndarray:
+    return np.repeat(v.astype(F)[..., None], 3, axis=2)
+
+
+def sobel_lum(img: np.ndarray, scale: float) -> np.ndarray:
+    L = luminance(img)
+    gx = correlate_f(L[..., None], np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], F))[..., 0]
+    gy = correlate_f(L[..., None], np.array([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], F))[..., 0]
+    return _gray3(F(scale) * np.sqrt(gx * gx + gy * gy))
+
+
+def emboss_lum(img: np.ndarray, strength: float) -> np.ndarray:
+    L = luminance(img)
+    s = correlate_f(L[..., None], np.array([[-2, -1, 0], [-1, 1, 1], [0, 1, 2]], F))[..., 0]
+    return _gray3(F(strength) * s)
+
+
+def correlate_f(src: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """Correlación 2D sobre float32 (H,W,C) con bordes replicados."""
+    k = mask.shape[0]
+    r = k // 2
+    p = np.pad(src.astype(F), ((r, r), (r, r), (0, 0)), mode="edge")
+    h, w = src.shape[:2]
+    out = np.zeros(src.shape, F)
+    for ky in range(k):
+        for kx in range(k):
+            out += F(mask[ky, kx]) * p[ky:ky + h, kx:kx + w]
+    return out
+
+
+def neon(img: np.ndarray, p: dict) -> np.ndarray:
+    edges = sobel_rgb(img, p["intensity"])
+    glow = correlate_f(edges, mask_gaussian(p["glow"]))
+    return (F(p["background"]) * img.astype(F) + edges + F(p["glow_strength"]) * glow).astype(F)
+
+
+def kuwahara(img: np.ndarray, r: int) -> np.ndarray:
+    h, w = img.shape[:2]
+    a = img.astype(np.int64)
+    pad = np.pad(a, ((r, r), (r, r), (0, 0)), mode="edge")
+    n = (r + 1) ** 2
+    best = None
+    out = np.zeros(img.shape, F)
+    # orden de cuadrantes igual al kernel: sup-izq, sup-der, inf-izq, inf-der
+    for oy, ox in ((-r, -r), (-r, 0), (0, -r), (0, 0)):
+        s = np.zeros((h, w, 3), np.int64)
+        q = np.zeros((h, w, 3), np.int64)
+        for dy in range(r + 1):
+            for dx in range(r + 1):
+                win = pad[r + oy + dy:r + oy + dy + h, r + ox + dx:r + ox + dx + w]
+                s += win
+                q += win * win
+        var = (n * q - s * s).sum(axis=2)
+        mean = (s.astype(F) / F(n)).astype(F)
+        if best is None:
+            best, out = var, mean
+        else:
+            m = var < best
+            best = np.where(m, var, best)
+            out = np.where(m[..., None], mean, out)
+    return out.astype(F)
+
+
+def aberration(img: np.ndarray, strength: float, vignette: float) -> np.ndarray:
+    h, w = img.shape[:2]
+    cx, cy = F(0.5) * F(w - 1), F(0.5) * F(h - 1)
+    ys, xs = np.mgrid[0:h, 0:w].astype(F)
+    dx, dy = xs - cx, ys - cy
+    rmax = np.sqrt(cx * cx + cy * cy)
+    v = F(1) - F(vignette) * (dx * dx + dy * dy) / (rmax * rmax)
+    k = F(strength)
+    a = img.astype(F)
+
+    def samp(fx, fy, c):
+        x0 = np.floor(fx).astype(int); y0 = np.floor(fy).astype(int)
+        ax = fx - x0; ay = fy - y0
+        xa, xb = np.clip(x0, 0, w - 1), np.clip(x0 + 1, 0, w - 1)
+        ya, yb = np.clip(y0, 0, h - 1), np.clip(y0 + 1, 0, h - 1)
+        ch = a[..., c]
+        return (1 - ay) * ((1 - ax) * ch[ya, xa] + ax * ch[ya, xb]) + ay * ((1 - ax) * ch[yb, xa] + ax * ch[yb, xb])
+
+    r = samp(xs + k * dx, ys + k * dy, 0)
+    b = samp(xs - k * dx, ys - k * dy, 2)
+    return np.stack([r * v, a[..., 1] * v, b * v], axis=-1).astype(F)
+
+
+def _bilinear(logo: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    lh, lw = logo.shape[:2]
+    u0 = np.floor(u).astype(int)
+    v0 = np.floor(v).astype(int)
+    fu = (u - u0)[..., None]
+    fv = (v - v0)[..., None]
+    L = logo.astype(F)
+
+    def t(x, y):
+        return L[np.clip(y, 0, lh - 1), np.clip(x, 0, lw - 1)]
+
+    return ((1 - fv) * ((1 - fu) * t(u0, v0) + fu * t(u0 + 1, v0)) +
+            fv * ((1 - fu) * t(u0, v0 + 1) + fu * t(u0 + 1, v0 + 1)))
+
+
+def ups(img: np.ndarray, logo: np.ndarray | None, params: dict,
+        blue=(0, 58, 112), yellow=(253, 185, 19)) -> tuple[np.ndarray, dict]:
+    h, w = img.shape[:2]
+    lw, lh = (logo.shape[1], logo.shape[0]) if logo is not None else (0, 0)
+    lay = ups_layout(w, h, lw, lh, params)
+    a = img.astype(F)
+    c1, c2 = np.array(blue, F), np.array(yellow, F)
+    t = (F(0.299) * a[..., 0] + F(0.587) * a[..., 1] + F(0.114) * a[..., 2]) / F(255)
+    duo = (1 - t)[..., None] * c1 + t[..., None] * c2
+    it = F(params["intensity"])
+    m = (1 - it) * a + it * duo
+    if lay["band_h"] > 0:
+        ba = F(lay["band_alpha"])
+        m[h - lay["band_h"]:] = (1 - ba) * m[h - lay["band_h"]:] + ba * c1
+    if logo is not None and lw > 0:
+        bx, by, bw, bh = lay["box_x"], lay["box_y"], lay["box_w"], lay["box_h"]
+        ys, xs = np.mgrid[by:by + bh, bx:bx + bw]
+        ys, xs = ys[ys[:, 0] < h], xs[ys[:, 0] < h]
+        u = ((xs - bx) + 0.5) * lw / bw - 0.5
+        v = ((ys - by) + 0.5) * lh / bh - 0.5
+        s = _bilinear(logo, u.astype(F), v.astype(F))
+        al = (s[..., 3:4] / F(255)) * F(params["logo_opacity"])
+        region = m[ys, xs]
+        m[ys, xs] = al * s[..., :3] + (1 - al) * region
+    return m.astype(F), lay
+
+
+def finalize(raw: np.ndarray, scale=1.0, offset=0.0, use_abs=False) -> np.ndarray:
+    v = np.abs(raw) if use_abs else raw
+    v = v.astype(F) * F(scale) + F(offset)
+    return np.clip(np.rint(v), 0, 255).astype(np.uint8)
+
+
+def run(filter_id: str, img: np.ndarray, params: dict, logo: np.ndarray | None = None):
+    """Devuelve (crudo_float32, uint8) con la misma semántica del motor GPU."""
+    if filter_id == "media":
+        raw = correlate(img, mask_mean(params["kernel_size"]))
+        return raw, finalize(raw)
+    if filter_id == "nitidez":
+        raw = correlate(img, mask_sharpen(params["amount"]))
+        return raw, finalize(raw)
+    if filter_id == "laplaciano":
+        raw = correlate(img, mask_laplacian(params["variant"]))
+        if params["mode"] == "abs":
+            return raw, finalize(raw, use_abs=True)
+        return raw, finalize(raw, offset=128.0)
+    if filter_id == "neon":
+        raw = neon(img, params)
+        return raw, finalize(raw)
+    if filter_id == "oleo":
+        raw = kuwahara(img, params["radius"])
+        return raw, finalize(raw)
+    if filter_id == "aberracion":
+        raw = aberration(img, params["strength"], params["vignette"])
+        return raw, finalize(raw)
+    if filter_id == "sobel":
+        raw = sobel_lum(img, params["scale"])
+        return raw, finalize(raw)
+    if filter_id == "relieve":
+        raw = emboss_lum(img, params["strength"])
+        return raw, finalize(raw, offset=128.0)
+    if filter_id == "ups":
+        raw, _ = ups(img, logo, params)
+        return raw, finalize(raw)
+    raise ValueError(filter_id)
+
+
+def total_threads(launches: list[dict]) -> int:
+    return sum(math.prod(r["block"]) * math.prod(r["grid"]) for r in launches)
