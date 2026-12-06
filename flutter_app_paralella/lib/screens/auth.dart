@@ -43,11 +43,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(
-        backgroundColor: upsBlue,
-        foregroundColor: Colors.white,
-        title: const Text('UPSGlam'),
+                title: const Text('UPSGlam'),
         actions: [
           IconButton(
             tooltip: 'Configurar URL de la API',
@@ -59,22 +57,25 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
+          child: Glass(
+          padding: const EdgeInsets.fromLTRB(22, 28, 22, 18),
+          radius: 32,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.camera_alt, size: 72, color: upsBlue),
+              const Icon(Icons.blur_on_rounded, size: 84, color: upsGold),
               const SizedBox(height: 8),
               Text(_register ? 'Crear cuenta' : 'Iniciar sesión',
                   textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 24),
-              TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Correo', border: OutlineInputBorder())),
+              TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Correo', prefixIcon: Icon(Icons.alternate_email))),
               const SizedBox(height: 12),
-              TextField(controller: _pass, obscureText: true, decoration: const InputDecoration(labelText: 'Contraseña (mín. 6)', border: OutlineInputBorder())),
+              TextField(controller: _pass, obscureText: true, decoration: const InputDecoration(labelText: 'Contraseña (mín. 6)', prefixIcon: Icon(Icons.lock_outline))),
               if (_register) ...[
                 const SizedBox(height: 12),
-                TextField(controller: _user, decoration: const InputDecoration(labelText: 'Usuario (letras, números, _ .)', border: OutlineInputBorder())),
+                TextField(controller: _user, decoration: const InputDecoration(labelText: 'Usuario (letras, números, _ .)', prefixIcon: Icon(Icons.person_outline))),
                 const SizedBox(height: 12),
-                TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nombre completo', border: OutlineInputBorder())),
+                TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nombre completo', prefixIcon: Icon(Icons.badge_outlined))),
               ],
               const SizedBox(height: 20),
               FilledButton(
@@ -88,8 +89,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Text(_register ? '¿Ya tienes cuenta? Inicia sesión' : '¿No tienes cuenta? Regístrate'),
               ),
               const SizedBox(height: 8),
-              Text('API: ${Api.I.baseUrl}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+              Text('API: ${Api.I.baseUrl}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54)),
             ],
+          ),
           ),
         ),
       ),
@@ -117,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: const Text('Configuración de la API')),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -129,7 +131,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextField(
               controller: _url,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'http://192.168.1.50:8080'),
+              decoration: const InputDecoration(hintText: 'http://192.168.1.50:8080'),
             ),
             const SizedBox(height: 12),
             FilledButton.icon(onPressed: _test, icon: const Icon(Icons.save), label: const Text('Guardar y probar')),

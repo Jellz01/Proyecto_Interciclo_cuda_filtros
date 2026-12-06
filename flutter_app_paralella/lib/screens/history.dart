@@ -43,7 +43,7 @@ class HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: const Text('Mi historial'), actions: [IconButton(onPressed: reload, icon: const Icon(Icons.refresh))]),
       body: RefreshIndicator(
         onRefresh: reload,
@@ -83,7 +83,7 @@ class RequestDetailScreen extends StatelessWidget {
     final m = r['gpuMetrics'];
     final t = r['timings'] ?? {};
     String na(dynamic v) => v == null ? 'no disponible' : '$v';
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: Text(r['filterName'] ?? 'Solicitud')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         SelectableText('ID: ${r['requestId']}'),

@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'dart:ui' as ui;
+
 import 'api.dart';
 import 'screens/auth.dart';
 import 'screens/create.dart';
 import 'screens/feed.dart';
 import 'screens/history.dart';
 import 'screens/profile.dart';
-
-/// Colores institucionales UPS
-const upsBlue = Color(0xFF003C71);
-const upsGold = Color(0xFFF2A900);
+import 'ui.dart';
+export 'ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,10 +25,8 @@ class UpsGlamApp extends StatelessWidget {
     return MaterialApp(
       title: 'UPSGlam',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: upsBlue, primary: upsBlue, secondary: upsGold),
-        useMaterial3: true,
-      ),
+      theme: glassTheme(),
+      scrollBehavior: const GlassScrollBehavior(),
       home: Api.I.isLoggedIn ? const HomeShell() : const LoginScreen(),
     );
   }
@@ -53,9 +51,22 @@ class _HomeShellState extends State<HomeShell> {
       HistoryScreen(key: _historyKey),
       const ProfileScreen(),
     ];
-    return Scaffold(
+    return GlassScaffold(
       body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: glassBorder),
+              ),
+              child: NavigationBar(
+        height: 68,
         selectedIndex: _tab,
         onDestinationSelected: (i) {
           setState(() => _tab = i);
@@ -67,6 +78,10 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(icon: Icon(Icons.history), label: 'Historial'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Perfil'),
         ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

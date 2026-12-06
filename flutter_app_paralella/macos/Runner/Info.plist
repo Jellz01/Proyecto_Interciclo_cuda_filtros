@@ -28,5 +28,9 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>UPSGlam guarda en Fotos las imágenes procesadas.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>UPSGlam necesita acceso a Fotos para guardar resultados.</string>
 </dict>
 </plist>

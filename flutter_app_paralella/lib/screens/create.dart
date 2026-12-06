@@ -189,7 +189,7 @@ class _CreateScreenState extends State<CreateScreen> {
     final status = _request?['status'];
     final err = _request?['error'];
     final gm = _request?['gpuMetrics'];
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: const Text('Procesar imagen en GPU')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
@@ -200,7 +200,7 @@ class _CreateScreenState extends State<CreateScreen> {
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _filter?['code'],
-          decoration: const InputDecoration(labelText: 'Filtro / efecto', border: OutlineInputBorder()),
+          decoration: const InputDecoration(labelText: 'Filtro / efecto'),
           items: _filters.map((f) => DropdownMenuItem<String>(value: f['code'], child: Text(f['name']))).toList(),
           onChanged: _submitting ? null : (c) => setState(() => _selectFilter(_filters.firstWhere((f) => f['code'] == c))),
         ),

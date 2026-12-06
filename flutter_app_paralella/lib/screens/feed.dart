@@ -85,8 +85,8 @@ class _FeedScreenState extends State<FeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.title), backgroundColor: upsBlue, foregroundColor: Colors.white),
+    return GlassScaffold(
+      appBar: AppBar(title: Text(widget.title), ),
       body: RefreshIndicator(
         onRefresh: () => _load(reset: true),
         child: Column(children: [
@@ -168,9 +168,10 @@ class PostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      clipBehavior: Clip.antiAlias,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Glass(
+      padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ListTile(
           leading: CircleAvatar(backgroundColor: upsGold, child: Text((post['username'] ?? '?').toString().substring(0, 1).toUpperCase())),
@@ -186,11 +187,11 @@ class PostCard extends StatelessWidget {
                 )
               : null,
         ),
-        Image.network(post['imageUrl'], fit: BoxFit.cover, width: double.infinity,
-            errorBuilder: (_, __, ___) => const SizedBox(height: 200, child: Center(child: Icon(Icons.broken_image)))),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.network(post['imageUrl'], fit: BoxFit.cover, width: double.infinity,
+            errorBuilder: (_, __, ___) => const SizedBox(height: 200, child: Center(child: Icon(Icons.broken_image)))))),
         Row(children: [
           IconButton(
-            icon: Icon(post['likedByMe'] == true ? Icons.favorite : Icons.favorite_border, color: post['likedByMe'] == true ? Colors.red : null),
+            icon: Icon(post['likedByMe'] == true ? Icons.favorite : Icons.favorite_border, color: post['likedByMe'] == true ? const Color(0xFFFF5A7A) : Colors.white),
             onPressed: () => _toggleLike(context),
           ),
           Text('${post['likeCount'] ?? 0}'),
@@ -204,6 +205,7 @@ class PostCard extends StatelessWidget {
         if ((post['caption'] ?? '').toString().isNotEmpty)
           Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text(post['caption'])),
       ]),
+      ),
     );
   }
 }
@@ -289,7 +291,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
   @override
   Widget build(BuildContext context) {
     final postOwner = widget.post['userId'] == Api.I.userId;
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: const Text('Comentarios')),
       body: Column(children: [
         Expanded(
