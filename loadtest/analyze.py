@@ -136,6 +136,7 @@ if plt is not None and len(stages):
     ax[1].set_title("Procesamientos exitosos por segundo"); ax[1].tick_params(axis="x", rotation=30)
     ax[2].bar(meas.etapa, meas.pct_no_exitosas.fillna(0), color="#F2A900")
     ax[2].set_title("% no exitosas (fallos + rechazos + timeouts)"); ax[2].tick_params(axis="x", rotation=30)
+    ax[2].set_ylim(0, max(5, float(meas.pct_no_exitosas.fillna(0).max()) * 1.2))
     fig.tight_layout(); fig.savefig(f"{a.out}_etapas.png", dpi=130)
 
     c = df[df.metric_name == "processing_complete_ms"]

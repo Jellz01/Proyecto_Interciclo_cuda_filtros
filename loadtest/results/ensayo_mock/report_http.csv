@@ -1,0 +1,13 @@
+stage,name,peticiones,mediana_ms,p95_ms,tasa_fallo_http
+load_l1_4vu,download_result,29,1146.05,1269.34,0.0
+load_l1_4vu,poll,62,356.04,625.77,0.0
+load_l1_4vu,submit,29,1312.25,1972.36,0.0
+load_l2_8vu,download_result,47,1067.06,1315.18,0.0
+load_l2_8vu,poll,161,354.29,541.69,0.0
+load_l2_8vu,submit,47,1364.62,2392.99,0.0
+load_l3_16vu,download_result,56,1131.82,1246.66,0.0
+load_l3_16vu,poll,483,339.41,472.67,0.0
+load_l3_16vu,submit,56,1409.03,2598.17,0.0
+warmup,download_result,7,1194.18,1520.53,0.0
+warmup,poll,17,338.34,503.82,0.0
+warmup,submit,7,1364.08,2364.26,0.0
