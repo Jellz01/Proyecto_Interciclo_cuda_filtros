@@ -103,10 +103,13 @@ FILTERS: dict[str, FilterSpec] = {
         id="neon",
         name="Neón",
         category="convolucion+composicion",
-        description=("Bordes de color (Sobel por canal) + brillo (desenfoque gaussiano de los bordes) "
-                     "sobre la imagen oscurecida."),
+        description=("Bordes brillantes + brillo (desenfoque gaussiano de los bordes) sobre la imagen "
+                     "oscurecida. Estilo 'arcoiris' (por defecto): Sobel sobre la luminancia y cada borde "
+                     "pintado con un tono del arcoíris; 'original': Sobel por canal con el color de la foto."),
         output="rgb",
         params={
+            "style": Param("choice", "arcoiris", "Color de los bordes: arcoíris o el de la foto",
+                           choices=("arcoiris", "original")),
             "intensity": Param("float", 1.5, "Ganancia de los bordes", min=0.5, max=4.0),
             "glow": Param("int", 4, "Radio del brillo gaussiano (px)", min=1, max=10),
             "glow_strength": Param("float", 1.5, "Intensidad del brillo", min=0.0, max=3.0),
@@ -118,10 +121,13 @@ FILTERS: dict[str, FilterSpec] = {
         name="Óleo (Kuwahara)",
         category="transformacion",
         description=("Filtro no lineal: cada píxel toma el color medio del cuadrante vecino de menor "
-                     "varianza. Aspecto de pintura que conserva bordes."),
+                     "varianza. Aspecto de pintura que conserva bordes. El radio se escala con la "
+                     "resolución (referencia 720 px, máx. 16) y se aumenta la saturación."),
         output="rgb",
         params={
-            "radius": Param("int", 4, "Radio de los cuadrantes (px)", min=2, max=8),
+            "radius": Param("int", 4, "Radio de los cuadrantes a 720 px (se escala con la imagen)",
+                            min=2, max=8),
+            "saturation": Param("float", 1.35, "Saturación del color (1 = sin cambio)", min=0.0, max=2.0),
         },
     ),
     "aberracion": FilterSpec(
@@ -266,6 +272,19 @@ def validate_params(spec: FilterSpec, raw: dict | None) -> dict:
 # ----------------------------------------------------------------------------
 # Máscaras (coeficientes) que se copian a memoria constante
 # ----------------------------------------------------------------------------
+OLEO_REF_SIZE = 720   # px: a esta resolución el radio se usa tal cual
+OLEO_MAX_RADIUS = 16
+NEON_THRESHOLD = 10.0  # neón arcoíris: umbral de magnitud (quita el ruido de fondo)
+NEON_CYCLES = 1.5      # neón arcoíris: vueltas del arcoíris a lo largo de la diagonal
+
+
+def oleo_radius(radius: int, width: int, height: int) -> int:
+    """Radio efectivo del óleo: crece con la resolución para que el efecto se note igual
+    en una foto de celular que en una pequeña."""
+    scaled = int(radius * max(width, height) / OLEO_REF_SIZE + 0.5)
+    return min(OLEO_MAX_RADIUS, max(radius, scaled))
+
+
 def mask_mean(k: int) -> np.ndarray:
     return np.full((k, k), 1.0 / (k * k), dtype=np.float32)
 

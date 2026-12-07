@@ -88,14 +88,30 @@ def test_laplaciano_modo_color_sobre_la_foto(eng):
 
 def test_neon_escalon(eng):
     img = np.zeros((5, 8, 3), np.uint8); img[:, 4:] = [255, 0, 255]
-    _, _, raw, _ = run(eng, "neon", img, {"intensity": 1.0, "glow": 1, "glow_strength": 0.0, "background": 0.0})
+    _, _, raw, _ = run(eng, "neon", img, {"style": "original", "intensity": 1.0, "glow": 1,
+                                          "glow_strength": 0.0, "background": 0.0})
     assert np.allclose(raw[2, 3], [255, 0, 255], atol=1e-3) and np.allclose(raw[2, 0], 0)
+
+
+def test_neon_arcoiris_colorea_bordes_grises(eng):
+    # escalón GRIS: el estilo original daría bordes grises; el arcoíris les da color saturado
+    img = np.zeros((9, 40, 3), np.uint8); img[:, 20:] = 200
+    _, _, raw, m = run(eng, "neon", img, {"glow": 1, "glow_strength": 0.0, "background": 0.0})
+    edge = raw[4, 19]
+    assert edge.max() > 200 and edge.max() - edge.min() > 100       # brillante y de color
+    assert np.allclose(raw[4, 5], 0) and np.allclose(raw[4, 35], 0)  # sin bordes -> negro
+    assert [k["kernel"] for k in m["kernel_launches"]][0] == "neon_rainbow_edges"
 
 
 def test_oleo_conserva_bordes(eng):
     img = np.zeros((7, 8, 3), np.uint8); img[:, 4:] = 200
     _, _, raw, _ = run(eng, "oleo", img, {"radius": 2})
     assert np.allclose(raw[3, 3], 0) and np.allclose(raw[3, 4], 200)
+
+
+def test_oleo_radio_escala_con_la_resolucion(eng):
+    _, _, _, m = run(eng, "oleo", sample_image(1440, 720, seed=3), {"radius": 4})
+    assert m["oleo_radius_effective"] == 8
 
 
 def test_aberracion_desplazamiento(eng):
@@ -192,8 +208,8 @@ def test_ups_region_y_mezcla(eng, logo):
     ("nitidez", {"amount": 2.5}),
     ("laplaciano", {"variant": "4", "mode": "abs"}), ("laplaciano", {"variant": "8", "mode": "offset"}),
     ("laplaciano", {"variant": "8"}), ("laplaciano", {"variant": "4", "background": 0.3}),
-    ("neon", {}), ("neon", {"glow": 10, "intensity": 3.0}),
-    ("oleo", {"radius": 2}), ("oleo", {"radius": 8}),
+    ("neon", {}), ("neon", {"glow": 10, "intensity": 3.0}), ("neon", {"style": "original"}),
+    ("oleo", {"radius": 2}), ("oleo", {"radius": 8}), ("oleo", {"radius": 3, "saturation": 2.0}),
     ("aberracion", {}), ("aberracion", {"strength": 0.05, "vignette": 1.0}),
     ("ups", {"intensity": 0.6, "logo_opacity": 0.8, "logo_scale": 0.3, "band": True}),
     ("ups", {"band": False}),

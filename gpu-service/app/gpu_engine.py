@@ -18,8 +18,8 @@ import numpy as np
 
 from .config import Config
 from .errors import GpuProcessingError, GpuUnavailableError
-from .filters import (FilterSpec, mask_gaussian, mask_laplacian, mask_mean,
-                      mask_sharpen, ups_layout)
+from .filters import (NEON_CYCLES, NEON_THRESHOLD, FilterSpec, mask_gaussian, mask_laplacian,
+                      mask_mean, mask_sharpen, oleo_radius, ups_layout)
 
 
 def _load_pycuda():
@@ -70,7 +70,7 @@ class GpuEngine:
             self.mod = SourceModule(src, no_extern_c=True, options=["-O3"])
             self.compile_s = time.perf_counter() - t0
             self.k = {name: self.mod.get_function(name) for name in (
-                "conv2d", "conv2d_f32", "neon_edges", "neon_combine", "kuwahara",
+                "conv2d", "conv2d_f32", "neon_edges", "neon_rainbow_edges", "neon_combine", "kuwahara",
                 "chromatic_vignette", "sobel_rgb", "emboss_rgb", "edges_over_image", "ups_effect",
                 "finalize_u8")}
             self.c_mask_ptr, self.c_mask_bytes = self.mod.get_global("c_mask")
@@ -245,12 +245,20 @@ class GpuEngine:
             elif spec.id == "neon":
                 d_edges = alloc(4 * 3 * w * h)
                 d_glow = alloc(4 * 3 * w * h)
-                launch("neon_edges", b2, g2, d_src, d_edges, W, H, f32(params["intensity"]))
+                bg = params["background"]
+                if params["style"] == "arcoiris":
+                    launch("neon_rainbow_edges", b2, g2, d_src, d_edges, W, H, f32(params["intensity"]),
+                           f32(NEON_THRESHOLD), f32(NEON_CYCLES))
+                    bg = 0.5 * bg   # fondo más oscuro para que resalten los colores
+                else:
+                    launch("neon_edges", b2, g2, d_src, d_edges, W, H, f32(params["intensity"]))
                 launch("conv2d_f32", b2, g2, d_edges, d_glow, W, H, i32(3), i32(mask.shape[0]))
                 launch("neon_combine", b2, g2, d_src, d_edges, d_glow, d_raw, W, H,
-                       f32(params["background"]), f32(params["glow_strength"]))
+                       f32(bg), f32(params["glow_strength"]))
             elif spec.id == "oleo":
-                launch("kuwahara", b2, g2, d_src, d_raw, W, H, i32(params["radius"]))
+                r_eff = oleo_radius(params["radius"], w, h)
+                metrics["oleo_radius_effective"] = r_eff
+                launch("kuwahara", b2, g2, d_src, d_raw, W, H, i32(r_eff), f32(params["saturation"]))
             elif spec.id == "aberracion":
                 launch("chromatic_vignette", b2, g2, d_src, d_raw, W, H,
                        f32(params["strength"]), f32(params["vignette"]))

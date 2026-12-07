@@ -15,7 +15,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.filters import mask_gaussian, mask_laplacian, mask_mean, mask_sharpen, ups_layout  # noqa: E402
+from app.filters import (NEON_CYCLES, NEON_THRESHOLD, mask_gaussian, mask_laplacian,  # noqa: E402
+                         mask_mean, mask_sharpen, oleo_radius, ups_layout)
 
 F = np.float32
 
@@ -69,10 +70,39 @@ def correlate_f(src: np.ndarray, mask: np.ndarray) -> np.ndarray:
     return out
 
 
+def neon_rainbow_edges(img: np.ndarray, gain: float, thr: float, cycles: float) -> np.ndarray:
+    a = img.astype(F)
+    lum = (F(0.299) * a[..., 0] + F(0.587) * a[..., 1] + F(0.114) * a[..., 2]).astype(F)
+    gx = correlate_f(lum[..., None], np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], F))[..., 0]
+    gy = correlate_f(lum[..., None], np.array([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], F))[..., 0]
+    m = F(gain) * np.sqrt(gx * gx + gy * gy) * F(0.25)
+    t = (F(1) - np.clip((m - F(thr)) / F(255.0 - thr), 0, 1)).astype(F)
+    e = (F(255) * (F(1) - t * t * t)).astype(F)
+    h, w = lum.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    hue = F(cycles) * ((xx + yy) / F(w + h)).astype(F) + np.arctan2(gy, gx).astype(F) * F(1 / (8 * math.pi))
+    hue = (hue - np.floor(hue)).astype(F)
+    k = np.stack([np.fmod(F(n) + F(6) * hue, F(6)) for n in (5, 3, 1)], -1)
+    col = F(1) - np.clip(np.minimum(k, F(4) - k), 0, 1)
+    return (e[..., None] * (F(0.8) * col + F(0.2))).astype(F)
+
+
 def neon(img: np.ndarray, p: dict) -> np.ndarray:
-    edges = sobel_rgb(img, p["intensity"])
+    bg = p["background"]
+    if p.get("style", "arcoiris") == "arcoiris":
+        edges = neon_rainbow_edges(img, p["intensity"], NEON_THRESHOLD, NEON_CYCLES)
+        bg = 0.5 * bg
+    else:
+        edges = sobel_rgb(img, p["intensity"])
     glow = correlate_f(edges, mask_gaussian(p["glow"]))
-    return (F(p["background"]) * img.astype(F) + edges + F(p["glow_strength"]) * glow).astype(F)
+    return (F(bg) * img.astype(F) + edges + F(p["glow_strength"]) * glow).astype(F)
+
+
+def oleo(img: np.ndarray, p: dict) -> np.ndarray:
+    h, w = img.shape[:2]
+    m = kuwahara(img, oleo_radius(p["radius"], w, h))
+    L = (F(0.299) * m[..., 0] + F(0.587) * m[..., 1] + F(0.114) * m[..., 2])[..., None]
+    return (L + F(p.get("saturation", 1.0)) * (m - L)).astype(F)
 
 
 def kuwahara(img: np.ndarray, r: int) -> np.ndarray:
@@ -193,7 +223,7 @@ def run(filter_id: str, img: np.ndarray, params: dict, logo: np.ndarray | None =
         raw = neon(img, params)
         return raw, finalize(raw)
     if filter_id == "oleo":
-        raw = kuwahara(img, params["radius"])
+        raw = oleo(img, params)
         return raw, finalize(raw)
     if filter_id == "aberracion":
         raw = aberration(img, params["strength"], params["vignette"])

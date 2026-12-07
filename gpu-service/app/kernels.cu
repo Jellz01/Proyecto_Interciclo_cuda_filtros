@@ -117,6 +117,54 @@ extern "C" __global__ void neon_edges(const unsigned char* __restrict__ src,
 }
 
 // -----------------------------------------------------------------------------
+// 3a') Neón ARCOÍRIS - paso 1 (estilo por defecto). Sobel 3x3 sobre la
+//     luminancia L = 0.299R + 0.587G + 0.114B; el color del borde NO sale de la
+//     foto sino de un tono (hue) que recorre el arcoíris:
+//       m   = gain * sqrt(Gx^2 + Gy^2) / 4
+//       t   = clamp((m - thr) / (255 - thr), 0, 1)           (umbral: quita ruido)
+//       e   = 255 * (1 - (1 - t)^3)                           (realza bordes suaves)
+//       hue = fract(cycles * (x + y) / (W + H) + atan2(Gy, Gx) / (8*pi))
+//       edges_c = e * (0.8 * hsv(hue)_c + 0.2)                (núcleo algo blanco)
+//     hsv(h)_c = 1 - clamp(min(k, 4 - k), 0, 1), k = (n_c + 6h) mod 6, n = (5,3,1)
+//     El brillo (paso 2) y la composición (paso 3) son los mismos del neón original.
+// -----------------------------------------------------------------------------
+__device__ __forceinline__ float lum_at(const unsigned char* src, int width, int height, int x, int y)
+{
+    int i = 3 * (clampi(y, 0, height - 1) * width + clampi(x, 0, width - 1));
+    return 0.299f * (float)src[i] + 0.587f * (float)src[i + 1] + 0.114f * (float)src[i + 2];
+}
+
+extern "C" __global__ void neon_rainbow_edges(const unsigned char* __restrict__ src,
+                                              float* __restrict__ edges,
+                                              int width, int height,
+                                              float gain, float thr, float cycles)
+{
+    int x = blockIdx.x * blockDim.x + threadIdx.x;
+    int y = blockIdx.y * blockDim.y + threadIdx.y;
+    if (x >= width || y >= height) return;
+
+    float p00 = lum_at(src, width, height, x - 1, y - 1), p01 = lum_at(src, width, height, x, y - 1), p02 = lum_at(src, width, height, x + 1, y - 1);
+    float p10 = lum_at(src, width, height, x - 1, y),                                                  p12 = lum_at(src, width, height, x + 1, y);
+    float p20 = lum_at(src, width, height, x - 1, y + 1), p21 = lum_at(src, width, height, x, y + 1), p22 = lum_at(src, width, height, x + 1, y + 1);
+    float gx = (p02 + 2.0f * p12 + p22) - (p00 + 2.0f * p10 + p20);
+    float gy = (p20 + 2.0f * p21 + p22) - (p00 + 2.0f * p01 + p02);
+
+    float m = gain * sqrtf(gx * gx + gy * gy) * 0.25f;
+    float t = 1.0f - clampf((m - thr) / (255.0f - thr), 0.0f, 1.0f);
+    float e = 255.0f * (1.0f - t * t * t);
+    float h = cycles * (float)(x + y) / (float)(width + height) + atan2f(gy, gx) * 0.0397887357729738f;  // 1/(8*pi)
+    h = h - floorf(h);
+
+    const float n[3] = {5.0f, 3.0f, 1.0f};
+    int o = 3 * (y * width + x);
+    for (int c = 0; c < 3; ++c) {
+        float k = fmodf(n[c] + 6.0f * h, 6.0f);
+        float col = 1.0f - clampf(fminf(k, 4.0f - k), 0.0f, 1.0f);
+        edges[o + c] = e * (0.8f * col + 0.2f);
+    }
+}
+
+// -----------------------------------------------------------------------------
 // 3b) Neón - paso 3: composición.
 //     out = bg * orig + edges + glow_strength * glow
 //     (glow = edges desenfocados con conv2d_f32 + máscara gaussiana)
@@ -146,10 +194,12 @@ extern "C" __global__ void neon_combine(const unsigned char* __restrict__ src,
 //    La varianza se compara en enteros exactos: n*S2 - S1^2 (sin errores de
 //    redondeo); empates -> primer cuadrante en el orden anterior.
 //    Bordes: replicación (todos los cuadrantes tienen n = (r+1)^2 muestras).
+//    El radio r llega ya escalado a la resolución (filters.oleo_radius) y al
+//    final se aumenta la saturación del color promedio (sat).
 // -----------------------------------------------------------------------------
 extern "C" __global__ void kuwahara(const unsigned char* __restrict__ src,
                                     float* __restrict__ dst,
-                                    int width, int height, int r)
+                                    int width, int height, int r, float sat)
 {
     int x = blockIdx.x * blockDim.x + threadIdx.x;
     int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -179,9 +229,12 @@ extern "C" __global__ void kuwahara(const unsigned char* __restrict__ src,
         if (best < 0 || var < best) { best = var; bs0 = s0; bs1 = s1; bs2 = s2; }
     }
     int o = 3 * (y * width + x);
-    dst[o] = (float)bs0 / (float)n;
-    dst[o + 1] = (float)bs1 / (float)n;
-    dst[o + 2] = (float)bs2 / (float)n;
+    float m0 = (float)bs0 / (float)n, m1 = (float)bs1 / (float)n, m2 = (float)bs2 / (float)n;
+    // Saturación: c' = L + sat * (c - L) -> colores más vivos, tipo pintura.
+    float L = 0.299f * m0 + 0.587f * m1 + 0.114f * m2;
+    dst[o] = L + sat * (m0 - L);
+    dst[o + 1] = L + sat * (m1 - L);
+    dst[o + 2] = L + sat * (m2 - L);
 }
 
 // -----------------------------------------------------------------------------

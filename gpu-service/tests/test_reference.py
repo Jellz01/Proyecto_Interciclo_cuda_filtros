@@ -56,7 +56,7 @@ def test_laplaciano_8_vecinos_impulso():
 
 def test_neon_escalon_y_fondo():
     img = np.zeros((5, 8, 3), np.uint8); img[:, 4:] = [255, 0, 255]
-    p = {"intensity": 1.0, "glow": 1, "glow_strength": 0.0, "background": 0.0}
+    p = {"style": "original", "intensity": 1.0, "glow": 1, "glow_strength": 0.0, "background": 0.0}
     raw, _ = ref.run("neon", img, p)
     assert np.allclose(raw[2, 3], [255, 0, 255]) and np.allclose(raw[2, 4], [255, 0, 255])  # 1020/4
     assert np.allclose(raw[2, 0], 0) and np.allclose(raw[2, 7], 0)
@@ -67,10 +67,30 @@ def test_neon_escalon_y_fondo():
 
 def test_neon_brillo_se_extiende_fuera_del_borde():
     img = np.zeros((9, 16, 3), np.uint8); img[:, 8:] = 255
-    p = {"intensity": 1.0, "glow": 3, "glow_strength": 1.0, "background": 0.0}
+    p = {"style": "original", "intensity": 1.0, "glow": 3, "glow_strength": 1.0, "background": 0.0}
     raw, _ = ref.run("neon", img, p)
     assert raw[4, 5, 0] > 0          # a 2 px del borde ya no hay borde, pero sí brillo
     assert np.isclose(raw[4, 0, 0], 0, atol=1e-3)
+
+
+def test_neon_arcoiris_tono_y_fondo():
+    p = {"style": "arcoiris", "intensity": 1.5, "glow": 1, "glow_strength": 0.0, "background": 0.4}
+    # imagen constante: sin bordes -> solo 0.5 * background * original
+    raw, _ = ref.run("neon", np.full((6, 6, 3), 100, np.uint8), p)
+    assert np.allclose(raw, 20.0)
+    # mismo borde vertical en dos alturas distintas -> tonos distintos (el arcoíris avanza en x+y)
+    img = np.zeros((60, 8, 3), np.uint8); img[:, 4:] = 255
+    raw, _ = ref.run("neon", img, {**p, "background": 0.0})
+    assert not np.allclose(raw[5, 3], raw[50, 3], atol=5)
+
+
+def test_oleo_radio_y_saturacion():
+    from app.filters import oleo_radius
+    assert oleo_radius(4, 640, 480) == 4 and oleo_radius(4, 1440, 720) == 8
+    assert oleo_radius(8, 4000, 3000) == 16                       # tope
+    img = np.zeros((6, 6, 3), np.uint8); img[:] = [200, 100, 100]   # L = 129.9
+    raw, _ = ref.run("oleo", img, {"radius": 2, "saturation": 2.0})
+    assert np.allclose(raw[3, 3], [270.1, 70.1, 70.1], atol=1e-3)  # L + 2*(c - L)
 
 
 def test_oleo_conserva_bordes_y_promedia_cuadrante():
