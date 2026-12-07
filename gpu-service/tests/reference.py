@@ -183,6 +183,9 @@ def run(filter_id: str, img: np.ndarray, params: dict, logo: np.ndarray | None =
         return raw, finalize(raw)
     if filter_id == "laplaciano":
         raw = correlate(img, mask_laplacian(params["variant"]))
+        if params["mode"] == "color":
+            raw = (F(params["background"]) * img.astype(F) + np.abs(raw)).astype(F)
+            return raw, finalize(raw)
         if params["mode"] == "abs":
             return raw, finalize(raw, use_abs=True)
         return raw, finalize(raw, offset=128.0)

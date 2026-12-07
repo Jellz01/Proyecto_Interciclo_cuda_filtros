@@ -51,8 +51,8 @@ def test_todos_los_filtros_del_contrato(make_client, fake_engine, filt, params):
 
 def test_mapeo_de_parametros():
     assert CONTRACT_FILTERS["sharpen"][1]({"strength": 2.0}) == {"amount": 2.0}
-    assert CONTRACT_FILTERS["laplacian"][1]({"neighbors": 4}) == {"mode": "abs", "variant": "4"}
-    assert CONTRACT_FILTERS["laplacian"][1]({}) == {"mode": "abs", "variant": "8"}
+    assert CONTRACT_FILTERS["laplacian"][1]({"neighbors": 4}) == {"mode": "color", "variant": "4"}
+    assert CONTRACT_FILTERS["laplacian"][1]({}) == {"mode": "color", "variant": "8"}
     assert CONTRACT_FILTERS["ups_brand"][1]({}) == {"intensity": 0.8, "logo_opacity": 0.6,
                                                     "logo_position": "bottom_right"}
 

@@ -71,7 +71,8 @@ class GpuEngine:
             self.compile_s = time.perf_counter() - t0
             self.k = {name: self.mod.get_function(name) for name in (
                 "conv2d", "conv2d_f32", "neon_edges", "neon_combine", "kuwahara",
-                "chromatic_vignette", "sobel_rgb", "emboss_rgb", "ups_effect", "finalize_u8")}
+                "chromatic_vignette", "sobel_rgb", "emboss_rgb", "edges_over_image", "ups_effect",
+                "finalize_u8")}
             self.c_mask_ptr, self.c_mask_bytes = self.mod.get_global("c_mask")
             self._load_logo()
         except Exception:
@@ -233,7 +234,11 @@ class GpuEngine:
                 k = mask.shape[0]
                 launch("conv2d", b2, g2, d_src, d_raw, W, H, i32(3), i32(k))
                 if spec.id == "laplaciano":
-                    if params["mode"] == "abs":
+                    if params["mode"] == "color":
+                        b1, g1 = self._grid1d(n_out)
+                        launch("edges_over_image", b1, g1, d_src, d_raw, i32(n_out),
+                               f32(params["background"]))
+                    elif params["mode"] == "abs":
                         fin_abs = 1
                     else:
                         fin_offset = 128.0

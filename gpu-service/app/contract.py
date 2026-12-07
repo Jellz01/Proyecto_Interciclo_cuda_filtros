@@ -31,8 +31,8 @@ ID_RE = re.compile(r"^[A-Za-z0-9_.:@\-]{1,128}$")
 
 
 def _laplacian(p: dict) -> dict:
-    # El contrato reporta |valor|; por defecto 8 vecinos (supabase/migrations/003).
-    return {"mode": "abs", "variant": str(p.get("neighbors", 8)).split(".")[0]}
+    # Bordes de color sobre la foto (modo "color"); por defecto 8 vecinos (supabase/migrations/003).
+    return {"mode": "color", "variant": str(p.get("neighbors", 8)).split(".")[0]}
 
 
 def _rename(mapping: dict[str, str], defaults: dict | None = None):

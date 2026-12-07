@@ -62,7 +62,7 @@ def test_modo_sincrono(make_client, fake_engine):
     c, _ = make_client(fake_engine)
     r = submit(c, sample_image(), filt="laplaciano", params='{"variant":"8"}', wait=True)
     assert r.status_code == 200 and r.json["status"] == "completed"
-    assert r.json["params"] == {"variant": "8", "mode": "abs"}
+    assert r.json["params"] == {"variant": "8", "mode": "color", "background": 0.7}
 
 
 def test_aislamiento_entre_usuarios_concurrentes(make_client, fake_engine):

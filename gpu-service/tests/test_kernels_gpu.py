@@ -74,6 +74,18 @@ def test_laplaciano_color_escalon(eng):
     assert list(out[2, 2]) == [228, 128, 178] and list(out[2, 3]) == [28, 128, 78]
 
 
+def test_laplaciano_modo_color_sobre_la_foto(eng):
+    # Modo color: background*C + |lap|. Escalón 0 -> (100, 0, 50) con background 0.5:
+    #   col 2 (C=0,   lap=+100,0,+50)  -> [100, 0, 50]
+    #   col 3 (C=100,0,50, lap=-100,0,-50) -> [50+100, 0, 25+50] = [150, 0, 75]
+    #   col 5 (zona plana, lap=0)       -> 0.5*C = [50, 0, 25]  (la foto se ve, a color)
+    img = np.zeros((5, 6, 3), np.uint8); img[:, 3:] = [100, 0, 50]
+    _, out, raw, m = run(eng, "laplaciano", img, {"variant": "4", "mode": "color", "background": 0.5})
+    assert np.allclose(raw[2, 2], [100, 0, 50]) and np.allclose(raw[2, 3], [150, 0, 75])
+    assert list(out[2, 5]) == [50, 0, 25] and list(out[2, 0]) == [0, 0, 0]
+    assert [k["kernel"] for k in m["kernel_launches"]] == ["conv2d", "edges_over_image", "finalize_u8"]
+
+
 def test_neon_escalon(eng):
     img = np.zeros((5, 8, 3), np.uint8); img[:, 4:] = [255, 0, 255]
     _, _, raw, _ = run(eng, "neon", img, {"intensity": 1.0, "glow": 1, "glow_strength": 0.0, "background": 0.0})
@@ -166,6 +178,7 @@ def test_ups_region_y_mezcla(eng, logo):
     ("media", {"kernel_size": 3}), ("media", {"kernel_size": 31}),
     ("nitidez", {"amount": 2.5}),
     ("laplaciano", {"variant": "4", "mode": "abs"}), ("laplaciano", {"variant": "8", "mode": "offset"}),
+    ("laplaciano", {"variant": "8"}), ("laplaciano", {"variant": "4", "background": 0.3}),
     ("neon", {}), ("neon", {"glow": 10, "intensity": 3.0}),
     ("oleo", {"radius": 2}), ("oleo", {"radius": 8}),
     ("aberracion", {}), ("aberracion", {"strength": 0.05, "vignette": 1.0}),

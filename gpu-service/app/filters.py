@@ -88,11 +88,15 @@ FILTERS: dict[str, FilterSpec] = {
         id="laplaciano",
         name="Laplaciano (bordes)",
         category="convolucion",
-        description="Segunda derivada aplicada a cada canal RGB (bordes de color).",
+        description=("Segunda derivada aplicada a cada canal RGB. Modo 'color' (por defecto): bordes |v| "
+                     "sumados sobre la foto atenuada (background × C + |v|), resultado a color."),
         output="rgb",
         params={
             "variant": Param("choice", "4", "Vecindad: 4 u 8 vecinos", choices=("4", "8")),
-            "mode": Param("choice", "abs", "Visualización: |v| o v+128", choices=("abs", "offset")),
+            "mode": Param("choice", "color", "Visualización: bordes sobre la foto, |v| o v+128",
+                          choices=("color", "abs", "offset")),
+            "background": Param("float", 0.7, "Cuánto se ve la foto bajo los bordes (modo color)",
+                                min=0.0, max=1.0),
         },
     ),
     "neon": FilterSpec(

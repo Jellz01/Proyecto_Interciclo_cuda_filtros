@@ -366,6 +366,20 @@ extern "C" __global__ void emboss_rgb(const unsigned char* __restrict__ src,
 }
 
 // -----------------------------------------------------------------------------
+// 7b) Laplaciano a color: monta los bordes sobre la foto atenuada.
+//     raw[i] = background * src[i] + |raw[i]|   (in situ sobre el laplaciano)
+//     Grid 1D sobre n = W*H*3 elementos (cada canal por separado).
+// -----------------------------------------------------------------------------
+extern "C" __global__ void edges_over_image(const unsigned char* __restrict__ src,
+                                            float* __restrict__ raw,
+                                            int n, float background)
+{
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n) return;
+    raw[i] = background * (float)src[i] + fabsf(raw[i]);
+}
+
+// -----------------------------------------------------------------------------
 // 8) Finalización: float32 crudo -> uint8 para visualización.
 //    v' = clamp(round((use_abs ? |v| : v) * scale + offset), 0, 255)
 //    Grid 1D sobre n = W*H*C elementos.
