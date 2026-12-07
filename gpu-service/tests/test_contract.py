@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from app.contract import CONTRACT_FILTERS
+from app.contract import CONTRACT_FILTERS, resolve_filter
 from app.filters import FILTERS, validate_params
 from tests import reference as ref
 from tests.conftest import NoGpuEngine, png_bytes, sample_image
@@ -30,6 +30,7 @@ def post(client, img_bytes, filt, params=None, request_id="req-1", user_id="u1",
     ("mean", {"kernel_size": 5}), ("sharpen", {"strength": 2.0}), ("laplacian", {"neighbors": 8}),
     ("sobel", {"scale": 1.0}), ("emboss", {"strength": 1.5}),
     ("ups_brand", {"intensity": 0.8, "logo_opacity": 0.6, "logo_position": "top_left"}),
+    ("neon", {"intensity": 1.5}), ("oleo", {"radius": 3}), ("aberracion", {"strength": 0.02}),
 ])
 def test_todos_los_filtros_del_contrato(make_client, fake_engine, filt, params):
     c, _ = make_client(fake_engine)
@@ -43,7 +44,7 @@ def test_todos_los_filtros_del_contrato(make_client, fake_engine, filt, params):
     assert b["threads_total"] > 0 and b["gpu_time_ms"] > 0 and b["gpu_name"]
 
     out = np.asarray(Image.open(io.BytesIO(base64.b64decode(b["result_png_base64"]))).convert("RGB"))
-    internal, conv = CONTRACT_FILTERS[filt]
+    internal, conv = resolve_filter(filt)
     p = validate_params(FILTERS[internal], conv(params))
     _, exp = ref.run(internal, img, p, logo=None)
     assert np.array_equal(out, exp)

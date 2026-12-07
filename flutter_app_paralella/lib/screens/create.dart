@@ -312,6 +312,8 @@ class _CreateScreenState extends State<CreateScreen> {
         'emboss' => Icons.layers,
         'ups_brand' => Icons.school,
         'neon' => Icons.flare,
+        'oleo' => Icons.brush,
+        'aberracion' => Icons.vignette,
         _ => Icons.image_outlined,
       };
 

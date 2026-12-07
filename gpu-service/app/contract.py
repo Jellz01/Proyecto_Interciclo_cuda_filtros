@@ -50,9 +50,25 @@ CONTRACT_FILTERS = {
     "sobel": ("sobel", _rename({})),
     "emboss": ("relieve", _rename({})),
     "neon": ("neon", _rename({})),
+    "oleo": ("oleo", _rename({})),
     "ups_brand": ("ups", _rename({}, {"intensity": 0.8, "logo_opacity": 0.6,
                                       "logo_position": "bottom_right"})),
 }
+
+
+
+def resolve_filter(code: str):
+    """Código de Supabase -> (filtro propio, conversión). Si el código no tiene
+    mapeo explícito pero coincide con un filtro propio (p. ej. 'oleo',
+    'aberracion'), se usa tal cual: basta con insertar la fila en la tabla
+    `filters` con ese code y los mismos nombres de parámetros de filters.py."""
+    if code in CONTRACT_FILTERS:
+        return CONTRACT_FILTERS[code]
+    if code in flt.FILTERS:
+        return code, _rename({})
+    raise ServiceError("UNKNOWN_FILTER", f"Filtro desconocido: '{code}'.", 400,
+                       {"available": sorted(set(CONTRACT_FILTERS) | set(flt.FILTERS))})
+
 
 # código interno -> (HTTP, error_code del contrato)
 ERROR_MAP = {
@@ -117,10 +133,7 @@ def register(app: Flask, tm: TaskManager, cfg: Config) -> None:
                 user_id = "anonymous"
 
             code = (form.get("filter") or "").strip().lower()
-            if code not in CONTRACT_FILTERS:
-                raise ServiceError("UNKNOWN_FILTER", f"Filtro desconocido: '{code}'.", 400,
-                                   {"available": list(CONTRACT_FILTERS)})
-            internal_id, convert = CONTRACT_FILTERS[code]
+            internal_id, convert = resolve_filter(code)
             try:
                 raw = json.loads(form.get("params") or "{}")
             except json.JSONDecodeError as exc:
