@@ -108,7 +108,7 @@ def test_aberracion_desplazamiento(eng):
 def test_sobel_escalon_gris(eng):
     # Escalón vertical 0 -> 100 en gris: |Gx| = 4*100 en las dos columnas del borde, 0 lejos.
     img = np.zeros((5, 8), np.uint8); img[:, 4:] = 100
-    _, out, raw, _ = run(eng, "sobel", rgb(img), {"scale": 0.5})
+    _, out, raw, _ = run(eng, "sobel", rgb(img), {"scale": 0.5, "mode": "edges"})
     assert np.allclose(raw[2, 3], 200.0, atol=1e-2) and np.allclose(raw[2, 4], 200.0, atol=1e-2)
     assert np.allclose(raw[2, 0], 0.0) and list(out[2, 3]) == [200, 200, 200]
 
@@ -116,9 +116,22 @@ def test_sobel_escalon_gris(eng):
 def test_sobel_escalon_color(eng):
     # Escalón 0 -> (100, 0, 50): cada canal tiene su propio borde -> bordes DE COLOR.
     img = np.zeros((5, 8, 3), np.uint8); img[:, 4:] = [100, 0, 50]
-    _, out, raw, _ = run(eng, "sobel", img, {"scale": 0.5})
+    _, out, raw, _ = run(eng, "sobel", img, {"scale": 0.5, "mode": "edges"})
     assert np.allclose(raw[2, 3], [200.0, 0.0, 100.0], atol=1e-2)
     assert list(out[2, 3]) == [200, 0, 100] and list(out[2, 0]) == [0, 0, 0]
+
+
+def test_sobel_modo_color_sobre_la_foto(eng):
+    # Modo color: background*C + 0.5*scale*G. Escalón 0 -> (100,0,50), scale 1, background 0.5:
+    #   G en las columnas 3 y 4 = 4*(100,0,50) = (400,0,200) -> 0.5*G = (200,0,100)
+    #   col 3 (C=0)          -> [200, 0, 100]
+    #   col 4 (C=100,0,50)   -> [50+200, 0, 25+100] = [250, 0, 125]
+    #   col 7 (zona plana)   -> 0.5*C = [50, 0, 25]  (la foto se ve, a color)
+    img = np.zeros((5, 8, 3), np.uint8); img[:, 4:] = [100, 0, 50]
+    _, out, raw, m = run(eng, "sobel", img, {"scale": 1.0, "mode": "color", "background": 0.5})
+    assert np.allclose(raw[2, 3], [200, 0, 100], atol=1e-2) and np.allclose(raw[2, 4], [250, 0, 125], atol=1e-2)
+    assert list(out[2, 7]) == [50, 0, 25] and list(out[2, 0]) == [0, 0, 0]
+    assert [k["kernel"] for k in m["kernel_launches"]] == ["sobel_rgb", "edges_over_image", "finalize_u8"]
 
 
 def test_relieve_plano_y_escalon(eng):
@@ -184,7 +197,7 @@ def test_ups_region_y_mezcla(eng, logo):
     ("aberracion", {}), ("aberracion", {"strength": 0.05, "vignette": 1.0}),
     ("ups", {"intensity": 0.6, "logo_opacity": 0.8, "logo_scale": 0.3, "band": True}),
     ("ups", {"band": False}),
-    ("sobel", {}), ("sobel", {"scale": 0.25}),
+    ("sobel", {}), ("sobel", {"scale": 0.25}), ("sobel", {"mode": "edges", "scale": 2.0}),
     ("relieve", {}), ("relieve", {"strength": 3.0}),
 ])
 def test_kernel_vs_oraculo(eng, logo, fid, params, w, h):

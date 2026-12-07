@@ -199,6 +199,10 @@ def run(filter_id: str, img: np.ndarray, params: dict, logo: np.ndarray | None =
         raw = aberration(img, params["strength"], params["vignette"])
         return raw, finalize(raw)
     if filter_id == "sobel":
+        if params["mode"] == "color":
+            g = sobel_color(img, F(0.5) * F(params["scale"]))
+            raw = (F(params["background"]) * img.astype(F) + g).astype(F)
+            return raw, finalize(raw)
         raw = sobel_color(img, params["scale"])
         return raw, finalize(raw)
     if filter_id == "relieve":

@@ -255,7 +255,14 @@ class GpuEngine:
                 launch("chromatic_vignette", b2, g2, d_src, d_raw, W, H,
                        f32(params["strength"]), f32(params["vignette"]))
             elif spec.id == "sobel":
-                launch("sobel_rgb", b2, g2, d_src, d_raw, W, H, f32(params["scale"]))
+                if params["mode"] == "color":
+                    # bordes a media intensidad sumados sobre la foto atenuada (no satura)
+                    launch("sobel_rgb", b2, g2, d_src, d_raw, W, H, f32(0.5 * params["scale"]))
+                    b1, g1 = self._grid1d(n_out)
+                    launch("edges_over_image", b1, g1, d_src, d_raw, i32(n_out),
+                           f32(params["background"]))
+                else:
+                    launch("sobel_rgb", b2, g2, d_src, d_raw, W, H, f32(params["scale"]))
             elif spec.id == "relieve":
                 launch("emboss_rgb", b2, g2, d_src, d_raw, W, H, f32(params["strength"]))
             elif spec.id == "ups":

@@ -140,10 +140,16 @@ FILTERS: dict[str, FilterSpec] = {
         id="sobel",
         name="Bordes Sobel",
         category="convolucion",
-        description="Dos máscaras 3x3 (Gx, Gy) aplicadas a cada canal RGB; magnitud sqrt(Gx²+Gy²)*scale (bordes de color).",
+        description=("Dos máscaras 3x3 (Gx, Gy) aplicadas a cada canal RGB; magnitud G = sqrt(Gx²+Gy²). "
+                     "Modo 'color' (por defecto): background × C + 0.5·scale·G (bordes sobre la foto); "
+                     "modo 'edges': scale·G sobre negro."),
         output="rgb",
         params={
             "scale": Param("float", 1.0, "Ganancia de la magnitud", min=0.25, max=4.0),
+            "mode": Param("choice", "color", "Visualización: bordes sobre la foto o solo bordes",
+                          choices=("color", "edges")),
+            "background": Param("float", 0.7, "Cuánto se ve la foto bajo los bordes (modo color)",
+                                min=0.0, max=1.0),
         },
     ),
     "relieve": FilterSpec(
