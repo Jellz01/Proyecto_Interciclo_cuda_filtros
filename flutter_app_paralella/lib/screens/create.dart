@@ -311,6 +311,7 @@ class _CreateScreenState extends State<CreateScreen> {
         'sobel' => Icons.texture,
         'emboss' => Icons.layers,
         'ups_brand' => Icons.school,
+        'neon' => Icons.flare,
         _ => Icons.image_outlined,
       };
 

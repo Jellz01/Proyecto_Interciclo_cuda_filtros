@@ -49,6 +49,7 @@ CONTRACT_FILTERS = {
     "laplacian": ("laplaciano", _laplacian),
     "sobel": ("sobel", _rename({})),
     "emboss": ("relieve", _rename({})),
+    "neon": ("neon", _rename({})),
     "ups_brand": ("ups", _rename({}, {"intensity": 0.8, "logo_opacity": 0.6,
                                       "logo_position": "bottom_right"})),
 }
