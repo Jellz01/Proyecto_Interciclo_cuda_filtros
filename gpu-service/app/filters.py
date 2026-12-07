@@ -136,7 +136,7 @@ FILTERS: dict[str, FilterSpec] = {
         id="sobel",
         name="Bordes Sobel",
         category="convolucion",
-        description="Dos máscaras 3x3 (Gx, Gy) sobre la luminancia; magnitud sqrt(Gx²+Gy²)*scale en gris.",
+        description="Dos máscaras 3x3 (Gx, Gy) aplicadas a cada canal RGB; magnitud sqrt(Gx²+Gy²)*scale (bordes de color).",
         output="rgb",
         params={
             "scale": Param("float", 1.0, "Ganancia de la magnitud", min=0.25, max=4.0),
@@ -146,7 +146,8 @@ FILTERS: dict[str, FilterSpec] = {
         id="relieve",
         name="Relieve (emboss)",
         category="convolucion",
-        description="Máscara direccional [-2,-1,0;-1,1,1;0,1,2] sobre la luminancia, *strength + 128, en gris.",
+        description=("Relieve a color: a cada canal RGB se le suma strength × la derivada direccional "
+                     "[-2,-1,0;-1,0,1;0,1,2] (con strength=1 equivale a la máscara [-2,-1,0;-1,1,1;0,1,2])."),
         output="rgb",
         params={
             "strength": Param("float", 1.0, "Intensidad del relieve", min=0.5, max=3.0),

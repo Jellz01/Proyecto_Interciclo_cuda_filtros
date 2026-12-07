@@ -43,26 +43,17 @@ def sobel_rgb(img: np.ndarray, gain: float) -> np.ndarray:
     return (F(gain) * np.sqrt(gx * gx + gy * gy) * F(0.25)).astype(F)
 
 
-def luminance(img: np.ndarray) -> np.ndarray:
-    a = img.astype(F)
-    return (F(0.299) * a[..., 0] + F(0.587) * a[..., 1] + F(0.114) * a[..., 2]).astype(F)
+def sobel_color(img: np.ndarray, scale: float) -> np.ndarray:
+    """Sobel por canal RGB: scale * sqrt(Gx^2+Gy^2) (bordes de color)."""
+    gx = correlate(img, np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], F))
+    gy = correlate(img, np.array([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], F))
+    return (F(scale) * np.sqrt(gx * gx + gy * gy)).astype(F)
 
 
-def _gray3(v: np.ndarray) -> np.ndarray:
-    return np.repeat(v.astype(F)[..., None], 3, axis=2)
-
-
-def sobel_lum(img: np.ndarray, scale: float) -> np.ndarray:
-    L = luminance(img)
-    gx = correlate_f(L[..., None], np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], F))[..., 0]
-    gy = correlate_f(L[..., None], np.array([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], F))[..., 0]
-    return _gray3(F(scale) * np.sqrt(gx * gx + gy * gy))
-
-
-def emboss_lum(img: np.ndarray, strength: float) -> np.ndarray:
-    L = luminance(img)
-    s = correlate_f(L[..., None], np.array([[-2, -1, 0], [-1, 1, 1], [0, 1, 2]], F))[..., 0]
-    return _gray3(F(strength) * s)
+def emboss_color(img: np.ndarray, strength: float) -> np.ndarray:
+    """Relieve a color: C + strength * (D * C) por canal, D = [-2 -1 0; -1 0 1; 0 1 2]."""
+    d = correlate(img, np.array([[-2, -1, 0], [-1, 0, 1], [0, 1, 2]], F))
+    return (img.astype(F) + F(strength) * d).astype(F)
 
 
 def correlate_f(src: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -205,11 +196,11 @@ def run(filter_id: str, img: np.ndarray, params: dict, logo: np.ndarray | None =
         raw = aberration(img, params["strength"], params["vignette"])
         return raw, finalize(raw)
     if filter_id == "sobel":
-        raw = sobel_lum(img, params["scale"])
+        raw = sobel_color(img, params["scale"])
         return raw, finalize(raw)
     if filter_id == "relieve":
-        raw = emboss_lum(img, params["strength"])
-        return raw, finalize(raw, offset=128.0)
+        raw = emboss_color(img, params["strength"])
+        return raw, finalize(raw)
     if filter_id == "ups":
         raw, _ = ups(img, logo, params)
         return raw, finalize(raw)

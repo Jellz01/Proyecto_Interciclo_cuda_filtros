@@ -71,7 +71,7 @@ class GpuEngine:
             self.compile_s = time.perf_counter() - t0
             self.k = {name: self.mod.get_function(name) for name in (
                 "conv2d", "conv2d_f32", "neon_edges", "neon_combine", "kuwahara",
-                "chromatic_vignette", "sobel_lum", "emboss_lum", "ups_effect", "finalize_u8")}
+                "chromatic_vignette", "sobel_rgb", "emboss_rgb", "ups_effect", "finalize_u8")}
             self.c_mask_ptr, self.c_mask_bytes = self.mod.get_global("c_mask")
             self._load_logo()
         except Exception:
@@ -250,10 +250,9 @@ class GpuEngine:
                 launch("chromatic_vignette", b2, g2, d_src, d_raw, W, H,
                        f32(params["strength"]), f32(params["vignette"]))
             elif spec.id == "sobel":
-                launch("sobel_lum", b2, g2, d_src, d_raw, W, H, f32(params["scale"]))
+                launch("sobel_rgb", b2, g2, d_src, d_raw, W, H, f32(params["scale"]))
             elif spec.id == "relieve":
-                launch("emboss_lum", b2, g2, d_src, d_raw, W, H, f32(params["strength"]))
-                fin_offset = 128.0
+                launch("emboss_rgb", b2, g2, d_src, d_raw, W, H, f32(params["strength"]))
             elif spec.id == "ups":
                 lay = ups_layout(w, h, self.logo_w, self.logo_h, params)
                 metrics["ups_layout"] = lay

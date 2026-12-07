@@ -101,13 +101,32 @@ def test_sobel_escalon_gris(eng):
     assert np.allclose(raw[2, 0], 0.0) and list(out[2, 3]) == [200, 200, 200]
 
 
+def test_sobel_escalon_color(eng):
+    # Escalón 0 -> (100, 0, 50): cada canal tiene su propio borde -> bordes DE COLOR.
+    img = np.zeros((5, 8, 3), np.uint8); img[:, 4:] = [100, 0, 50]
+    _, out, raw, _ = run(eng, "sobel", img, {"scale": 0.5})
+    assert np.allclose(raw[2, 3], [200.0, 0.0, 100.0], atol=1e-2)
+    assert list(out[2, 3]) == [200, 0, 100] and list(out[2, 0]) == [0, 0, 0]
+
+
 def test_relieve_plano_y_escalon(eng):
-    # Zona plana: suma de la máscara = 1 -> v = L; +128 en la salida.
+    # Zona plana: la derivada direccional es 0 -> conserva el valor original (sin +128).
     img = np.full((5, 6), 10, np.uint8); img[:, 3:] = 60
     _, out, raw, _ = run(eng, "relieve", rgb(img), {"strength": 1.0})
-    assert np.allclose(raw[2, 0], 10.0, atol=1e-3) and out[2, 0, 0] == 138
-    # Columna 2 (antes del escalón): -2*10 -10 -10 +10 +60 +10 +2*60 = 160
-    assert np.allclose(raw[2, 2], 160.0, atol=1e-3) and out[2, 2, 0] == 255
+    assert np.allclose(raw[2, 0], 10.0, atol=1e-3) and out[2, 0, 0] == 10
+    # Columna 2 (antes del escalón): 10 + (-2*10 -10 -10 +60 +10 +2*60) = 10 + 150 = 160
+    assert np.allclose(raw[2, 2], 160.0, atol=1e-3) and out[2, 2, 0] == 160
+    # strength = 2 duplica solo la derivada: 10 + 2*150 = 310 -> recorte a 255
+    _, out2, raw2, _ = run(eng, "relieve", rgb(img), {"strength": 2.0})
+    assert np.allclose(raw2[2, 2], 310.0, atol=1e-3) and out2[2, 2, 0] == 255
+
+
+def test_relieve_conserva_color(eng):
+    # Zona plana de color: el relieve devuelve EXACTAMENTE el color original (no gris).
+    img = np.zeros((6, 6, 3), np.uint8); img[:] = [200, 40, 90]
+    _, out, raw, _ = run(eng, "relieve", img, {"strength": 1.5})
+    assert np.allclose(raw, [200.0, 40.0, 90.0], atol=1e-3)
+    assert (out == np.array([200, 40, 90], np.uint8)).all()
 
 
 @pytest.mark.parametrize("pos", ["bottom_right", "bottom_left", "top_right", "top_left", "center"])
@@ -163,7 +182,7 @@ def test_kernel_vs_oraculo(eng, logo, fid, params, w, h):
     diff = np.abs(raw - exp_raw)
     # Todos los filtros son ahora a color y sin pasos de redondeo intermedios:
     # solo difieren por FMA/orden de operaciones en float32.
-    # sobel/relieve: luminancia con FMA en GPU y magnitudes de hasta ~1400.
+    # sobel/relieve: por canal, magnitudes de hasta ~1400 (sqrt/FMA en GPU).
     tol = 2e-2 if fid in ("neon", "aberracion") else 5e-2 if fid in ("sobel", "relieve") else 1e-2
     assert diff.max() <= tol
     assert np.abs(out.astype(int) - exp_out.astype(int)).max() <= 1

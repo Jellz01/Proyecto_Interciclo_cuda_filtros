@@ -313,21 +313,23 @@ extern "C" __global__ void ups_effect(const unsigned char* __restrict__ src,
 }
 
 // -----------------------------------------------------------------------------
-// 7) Sobel sobre luminancia (dos máscaras 3x3) y Relieve (emboss) 3x3.
-//    Ambos trabajan sobre la luminancia L = 0.299R + 0.587G + 0.114B del
-//    vecindario (bordes replicados) y escriben el mismo valor en R, G y B:
-//      sobel  : v = scale * sqrt(Gx^2 + Gy^2)
+// 7) Sobel A COLOR (dos máscaras 3x3) y Relieve (emboss) A COLOR 3x3.
+//    Ambos se aplican a CADA canal R, G, B por separado (bordes replicados),
+//    así el resultado conserva el color de la imagen (nada en gris):
+//      sobel  : v_c = scale * sqrt(Gx_c^2 + Gy_c^2)
 //               Gx = [-1 0 1; -2 0 2; -1 0 1]   Gy = [-1 -2 -1; 0 0 0; 1 2 1]
-//      relieve: v = strength * sum(M * L),  M = [-2 -1 0; -1 1 1; 0 1 2]
-//               (finalize_u8 suma el desplazamiento +128)
+//      relieve: v_c = C_c + strength * sum(D * C_c),  D = [-2 -1 0; -1 0 1; 0 1 2]
+//               D (suma 0) es la derivada direccional del relieve; con
+//               strength = 1 equivale a la máscara clásica [-2 -1 0; -1 1 1; 0 1 2].
+//               Zonas planas conservan su color original; los bordes se
+//               iluminan o sombrean según la dirección (sin desplazamiento +128).
 // -----------------------------------------------------------------------------
-__device__ __forceinline__ float lum_at(const unsigned char* src, int width, int height, int x, int y)
+__device__ __forceinline__ float px_at(const unsigned char* src, int width, int height, int x, int y, int c)
 {
-    int i = 3 * (clampi(y, 0, height - 1) * width + clampi(x, 0, width - 1));
-    return 0.299f * (float)src[i] + 0.587f * (float)src[i + 1] + 0.114f * (float)src[i + 2];
+    return (float)src[3 * (clampi(y, 0, height - 1) * width + clampi(x, 0, width - 1)) + c];
 }
 
-extern "C" __global__ void sobel_lum(const unsigned char* __restrict__ src,
+extern "C" __global__ void sobel_rgb(const unsigned char* __restrict__ src,
                                      float* __restrict__ dst,
                                      int width, int height, float scale)
 {
@@ -335,17 +337,18 @@ extern "C" __global__ void sobel_lum(const unsigned char* __restrict__ src,
     int y = blockIdx.y * blockDim.y + threadIdx.y;
     if (x >= width || y >= height) return;
 
-    float p00 = lum_at(src, width, height, x - 1, y - 1), p01 = lum_at(src, width, height, x, y - 1), p02 = lum_at(src, width, height, x + 1, y - 1);
-    float p10 = lum_at(src, width, height, x - 1, y),                                                  p12 = lum_at(src, width, height, x + 1, y);
-    float p20 = lum_at(src, width, height, x - 1, y + 1), p21 = lum_at(src, width, height, x, y + 1), p22 = lum_at(src, width, height, x + 1, y + 1);
-    float gx = (p02 + 2.0f * p12 + p22) - (p00 + 2.0f * p10 + p20);
-    float gy = (p20 + 2.0f * p21 + p22) - (p00 + 2.0f * p01 + p02);
-    float v = scale * sqrtf(gx * gx + gy * gy);
     int o = 3 * (y * width + x);
-    dst[o] = v; dst[o + 1] = v; dst[o + 2] = v;
+    for (int c = 0; c < 3; ++c) {
+        float p00 = px_at(src, width, height, x - 1, y - 1, c), p01 = px_at(src, width, height, x, y - 1, c), p02 = px_at(src, width, height, x + 1, y - 1, c);
+        float p10 = px_at(src, width, height, x - 1, y, c),                                                    p12 = px_at(src, width, height, x + 1, y, c);
+        float p20 = px_at(src, width, height, x - 1, y + 1, c), p21 = px_at(src, width, height, x, y + 1, c), p22 = px_at(src, width, height, x + 1, y + 1, c);
+        float gx = (p02 + 2.0f * p12 + p22) - (p00 + 2.0f * p10 + p20);
+        float gy = (p20 + 2.0f * p21 + p22) - (p00 + 2.0f * p01 + p02);
+        dst[o + c] = scale * sqrtf(gx * gx + gy * gy);
+    }
 }
 
-extern "C" __global__ void emboss_lum(const unsigned char* __restrict__ src,
+extern "C" __global__ void emboss_rgb(const unsigned char* __restrict__ src,
                                       float* __restrict__ dst,
                                       int width, int height, float strength)
 {
@@ -353,12 +356,13 @@ extern "C" __global__ void emboss_lum(const unsigned char* __restrict__ src,
     int y = blockIdx.y * blockDim.y + threadIdx.y;
     if (x >= width || y >= height) return;
 
-    float s = -2.0f * lum_at(src, width, height, x - 1, y - 1) - lum_at(src, width, height, x, y - 1)
-              - lum_at(src, width, height, x - 1, y) + lum_at(src, width, height, x, y) + lum_at(src, width, height, x + 1, y)
-              + lum_at(src, width, height, x, y + 1) + 2.0f * lum_at(src, width, height, x + 1, y + 1);
-    float v = strength * s;
     int o = 3 * (y * width + x);
-    dst[o] = v; dst[o + 1] = v; dst[o + 2] = v;
+    for (int c = 0; c < 3; ++c) {
+        float d = -2.0f * px_at(src, width, height, x - 1, y - 1, c) - px_at(src, width, height, x, y - 1, c)
+                  - px_at(src, width, height, x - 1, y, c) + px_at(src, width, height, x + 1, y, c)
+                  + px_at(src, width, height, x, y + 1, c) + 2.0f * px_at(src, width, height, x + 1, y + 1, c);
+        dst[o + c] = px_at(src, width, height, x, y, c) + strength * d;
+    }
 }
 
 // -----------------------------------------------------------------------------
