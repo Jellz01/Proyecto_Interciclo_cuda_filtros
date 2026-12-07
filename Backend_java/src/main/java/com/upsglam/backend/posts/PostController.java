@@ -27,8 +27,9 @@ public class PostController {
     @GetMapping("/posts")
     public Flux<Map<String, Object>> feed(@RequestParam(defaultValue = "20") int limit,
                                           @RequestParam(required = false) OffsetDateTime before,
-                                          @RequestParam(required = false) UUID userId) {
-        return CurrentUser.get().flatMapMany(u -> posts.feed(u.id(), limit, before, userId));
+                                          @RequestParam(required = false) UUID userId,
+                                          @RequestParam(defaultValue = "all") String scope) {
+        return CurrentUser.get().flatMapMany(u -> posts.feed(u.id(), limit, before, userId, "following".equalsIgnoreCase(scope)));
     }
 
     @GetMapping("/posts/{id}")

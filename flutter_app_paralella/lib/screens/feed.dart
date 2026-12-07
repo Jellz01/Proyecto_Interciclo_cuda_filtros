@@ -23,6 +23,7 @@ class _FeedScreenState extends State<FeedScreen> {
   bool _loading = false;
   bool _hasMore = true;
   bool _newPosts = false;
+  bool _followingOnly = false; // pestaña "Siguiendo"
   StreamSubscription? _sub;
 
   @override
@@ -73,6 +74,7 @@ class _FeedScreenState extends State<FeedScreen> {
       final q = <String, String>{'limit': '20'};
       if (!reset && _posts.isNotEmpty) q['before'] = _posts.last['createdAt'];
       if (widget.userId != null) q['userId'] = widget.userId!;
+      if (_followingOnly) q['scope'] = 'following';
       final list = (await Api.I.get('/api/posts', q) as List).map((e) => Map<String, dynamic>.from(e)).toList();
       setState(() {
         if (reset) {
@@ -103,6 +105,14 @@ class _FeedScreenState extends State<FeedScreen> {
         actions: [
           if (widget.home)
             IconButton(
+              icon: const Icon(Icons.search_rounded, size: 26),
+              tooltip: 'Buscar personas',
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const UsersListScreen(title: 'Buscar', path: '/api/users', search: true)))
+                  .then((_) => _load(reset: true)),
+            ),
+          if (widget.home)
+            IconButton(
               icon: const Icon(Icons.account_circle_outlined, size: 28),
               tooltip: 'Perfil',
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen())).then((_) => _load(reset: true)),
@@ -121,6 +131,22 @@ class _FeedScreenState extends State<FeedScreen> {
       body: RefreshIndicator(
         onRefresh: () => _load(reset: true),
         child: Column(children: [
+          if (widget.home)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Para ti'), icon: Icon(Icons.explore_outlined)),
+                  ButtonSegment(value: true, label: Text('Siguiendo'), icon: Icon(Icons.people_alt_outlined)),
+                ],
+                selected: {_followingOnly},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) {
+                  setState(() => _followingOnly = v.first);
+                  _load(reset: true);
+                },
+              ),
+            ),
           if (_newPosts)
             MaterialBanner(
               content: const Text('Hay nuevas publicaciones'),
@@ -128,7 +154,7 @@ class _FeedScreenState extends State<FeedScreen> {
             ),
           Expanded(
             child: _posts.isEmpty && !_loading
-                ? ListView(children: const [SizedBox(height: 200), Center(child: Text('Aún no hay publicaciones · toca 📷 para crear la primera'))])
+                ? ListView(children: [const SizedBox(height: 200), Center(child: Text(_followingOnly ? 'Sigue a alguien para ver sus publicaciones aquí · usa 🔍' : 'Aún no hay publicaciones · toca 📷 para crear la primera', textAlign: TextAlign.center))])
                 : NotificationListener<ScrollNotification>(
                     onNotification: (n) {
                       if (_hasMore && n.metrics.pixels > n.metrics.maxScrollExtent - 400) _load();
@@ -205,8 +231,9 @@ class PostCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ListTile(
-          leading: CircleAvatar(backgroundColor: upsGold, child: Text((post['username'] ?? '?').toString().substring(0, 1).toUpperCase())),
-          title: Text(post['username'] ?? ''),
+          onTap: () => openProfile(context, post['userId']),
+          leading: Avatar(username: post['username'], radius: 20, ring: true),
+          title: Text(post['username'] ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text('${post['filter']} · ${_fmt(post['createdAt'])}'),
           trailing: _mine
               ? PopupMenuButton<String>(
@@ -222,7 +249,7 @@ class PostCard extends StatelessWidget {
             errorBuilder: (_, __, ___) => const SizedBox(height: 200, child: Center(child: Icon(Icons.broken_image)))))),
         Row(children: [
           IconButton(
-            icon: Icon(post['likedByMe'] == true ? Icons.favorite : Icons.favorite_border, color: post['likedByMe'] == true ? const Color(0xFFFF5A7A) : Colors.white),
+            icon: Icon(post['likedByMe'] == true ? Icons.favorite : Icons.favorite_border, color: post['likedByMe'] == true ? const Color(0xFFFF3D6E) : inkStrong),
             onPressed: () => _toggleLike(context),
           ),
           Text('${post['likeCount'] ?? 0}'),
@@ -232,6 +259,8 @@ class PostCard extends StatelessWidget {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CommentsScreen(post: post))).then((_) => onChanged()),
           ),
           Text('${post['commentCount'] ?? 0}'),
+          const Spacer(),
+          Padding(padding: const EdgeInsets.only(right: 12), child: GpuChip(post: post)),
         ]),
         if ((post['caption'] ?? '').toString().isNotEmpty)
           Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text(post['caption'])),
@@ -334,7 +363,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
                     final c = _comments[i];
                     final canDelete = c['userId'] == Api.I.userId || postOwner;
                     return ListTile(
-                      title: Text(c['username'] ?? ''),
+                      leading: Avatar(username: c['username'], radius: 16),
+                      onTap: () => openProfile(context, c['userId']),
+                      title: Text(c['username'] ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(c['content'] ?? ''),
                       trailing: canDelete ? IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _delete(c)) : null,
                     );
@@ -353,4 +384,99 @@ class _CommentsScreenState extends State<CommentsScreen> {
       ]),
     );
   }
+}
+
+
+/// "⚡ Hecho en GPU": chip con el tiempo real del kernel; al tocarlo muestra la ficha técnica
+/// (filtro, bloque, grid, hilos lanzados, tiempo medido con eventos CUDA y GPU).
+class GpuChip extends StatelessWidget {
+  final Map<String, dynamic> post;
+  const GpuChip({super.key, required this.post});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = post['gpu'] is Map ? Map<String, dynamic>.from(post['gpu']) : <String, dynamic>{};
+    final t = g['gpuTimeMs'];
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => showGpuCard(context, post),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: const LinearGradient(colors: [Color(0xFFFFF4D6), Color(0xFFE3EEFF)]),
+          border: Border.all(color: const Color(0x33F2A900)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.bolt_rounded, size: 16, color: Color(0xFFE08E00)),
+          const SizedBox(width: 2),
+          Text(t == null ? 'Hecho en GPU' : '${(t as num).toStringAsFixed(2)} ms',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: upsNavy)),
+        ]),
+      ),
+    );
+  }
+}
+
+void showGpuCard(BuildContext context, Map<String, dynamic> post) {
+  final g = post['gpu'] is Map ? Map<String, dynamic>.from(post['gpu']) : <String, dynamic>{};
+  String fmt(dynamic v) => v == null ? 'no disponible' : '$v';
+  String dims(dynamic v) => v is List ? v.join(' × ') : 'no disponible';
+  String threads(dynamic v) {
+    if (v == null) return 'no disponible';
+    final s = '$v';
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+
+  Widget row(IconData icon, String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Icon(icon, size: 20, color: upsBlue),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: const TextStyle(color: inkSoft))),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+      );
+
+  showModalBottomSheet(
+    context: context,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(12),
+      child: Glass(
+        radius: 28,
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: inkLine, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(height: 12),
+          const Row(children: [
+            Icon(Icons.memory_rounded, color: Color(0xFFE08E00)),
+            SizedBox(width: 8),
+            Text('Ficha GPU', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          ]),
+          const SizedBox(height: 4),
+          const Text('Así se procesó esta imagen con kernels propios en PyCUDA', style: TextStyle(color: inkSoft, fontSize: 13)),
+          const SizedBox(height: 10),
+          row(Icons.auto_awesome, 'Filtro', '${post['filterName'] ?? post['filter']}'),
+          row(Icons.category_outlined, 'Tipo', fmt(post['filterKind'])),
+          row(Icons.grid_view_rounded, 'Bloque (hilos)', dims(g['block'])),
+          row(Icons.apps_rounded, 'Grid (bloques)', dims(g['grid'])),
+          row(Icons.scatter_plot_outlined, 'Hilos lanzados', threads(g['threadsTotal'])),
+          row(Icons.layers_outlined, 'Kernels lanzados', fmt(g['kernelLaunches'])),
+          row(Icons.timer_outlined, 'Tiempo GPU (eventos CUDA)', g['gpuTimeMs'] == null ? 'no disponible' : '${g['gpuTimeMs']} ms'),
+          row(Icons.developer_board, 'GPU', fmt(g['gpuName'])),
+          if (g['gpuTimeMs'] == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Sin métricas: la imagen no se procesó con una GPU real (no se inventan valores).',
+                  style: TextStyle(color: inkFaint, fontSize: 12)),
+            ),
+        ]),
+      ),
+    ),
+  );
 }

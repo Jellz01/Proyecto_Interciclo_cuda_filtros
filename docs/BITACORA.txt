@@ -235,3 +235,32 @@ se corrigió analyze.py.
 ---------------------------------------------------------------------
 [PENDIENTE] 12. Pruebas de carga, estrés y recuperación con GPU real
 ---------------------------------------------------------------------
+
+---------------------------------------------------------------------
+[2026-12-06 15:50 – 2026-12-07 09:10] Rediseño de navegación y red social
+---------------------------------------------------------------------
+- Inicio = feed (estilo Instagram) con pestañas "Para ti" / "Siguiendo",
+  búsqueda de personas, cámara de filtros (deslizar entre los 6 filtros; cada
+  uno se procesa realmente en la GPU al detenerse) y botón Publicar.
+- Perfil estilo Instagram: estadísticas, cuadrícula de publicaciones e historial
+  privado de procesamiento; perfiles de otros usuarios con Seguir / Siguiendo,
+  listas de seguidores y seguidos.
+- Nueva tabla follows (004_follows.sql): PK (follower_id, followed_id), FK a
+  profiles, CHECK contra seguirse a sí mismo (validado localmente), RLS.
+- Backend: PUT/DELETE /api/users/{id}/follow, /followers, /following,
+  búsqueda /api/users?q=, feed con scope=following, evento SSE FOLLOW_UPDATED.
+- scripts/seed_demo.sh: datos de demostración creados por el FLUJO REAL
+  (registro -> procesamiento GPU -> publicación -> seguir/likes/comentarios);
+  no se insertan filas ni métricas a mano.
+
+---------------------------------------------------------------------
+[2026-12-07 09:10] Tema claro + función destacada "Laboratorio GPU"
+---------------------------------------------------------------------
+- Tema claro (blanco perla, azul UPS y dorado); la cámara se mantiene oscura.
+- Comparador Antes/Después en la cámara: se arrastra una línea entre la imagen
+  original y el resultado procesado en GPU.
+- Chip "⚡ Hecho en GPU" en cada publicación del feed con el tiempo real del
+  kernel; al tocarlo abre la Ficha GPU (filtro, tipo, bloque, grid, hilos
+  lanzados, kernels, tiempo con eventos CUDA, GPU). Los datos salen de la tabla
+  gpu_metrics (LEFT JOIN en el feed); si no hay métricas se indica
+  "no disponible" (no se inventan valores).

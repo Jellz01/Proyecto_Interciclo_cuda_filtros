@@ -1,0 +1,6 @@
+# Scripts de bash con saltos de línea Unix (evita "\r: command not found" en Windows/WSL)
+*.sh text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf

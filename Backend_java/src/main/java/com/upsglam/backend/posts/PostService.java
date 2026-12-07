@@ -32,9 +32,16 @@ public class PostService {
     private static final String FEED = """
             select f.id, f.user_id, f.username, f.avatar_url, f.request_id, f.image_path, f.caption, f.created_at,
                    f.updated_at, f.filter_code, f.like_count, f.comment_count,
-                   exists(select 1 from likes l where l.post_id=f.id and l.user_id=:me) as liked_by_me
+                   exists(select 1 from likes l where l.post_id=f.id and l.user_id=:me) as liked_by_me,
+                   m.gpu_time, m.threads_total, m.kernel_launches, m.gpu_name,
+                   m.block_x, m.block_y, m.block_z, m.grid_x, m.grid_y, m.grid_z,
+                   fl.name as filter_name, fl.kind::text as filter_kind
             from feed_view f
+            left join gpu_metrics m on m.request_id = f.request_id
+            left join filters fl on fl.code = f.filter_code
             """;
+
+    private static int nz(Integer v) { return v == null ? 1 : v; }
 
     private Map<String, Object> post(Row r) {
         var m = new LinkedHashMap<String, Object>();
@@ -51,12 +58,30 @@ public class PostService {
         m.put("likedByMe", Rows.bool(r, "liked_by_me"));
         m.put("createdAt", Rows.ts(r, "created_at"));
         m.put("updatedAt", Rows.ts(r, "updated_at"));
+        m.put("filterName", Rows.str(r, "filter_name"));
+        m.put("filterKind", Rows.str(r, "filter_kind"));
+        // "Hecho en GPU": métricas reales de la solicitud que generó la imagen (null = no disponibles)
+        var g = new LinkedHashMap<String, Object>();
+        g.put("gpuTimeMs", Rows.dbl(r, "gpu_time"));
+        g.put("threadsTotal", Rows.lng(r, "threads_total"));
+        g.put("kernelLaunches", Rows.integer(r, "kernel_launches"));
+        g.put("gpuName", Rows.str(r, "gpu_name"));
+        Integer bx = Rows.integer(r, "block_x"), gx = Rows.integer(r, "grid_x");
+        g.put("block", bx == null ? null : List.of(bx, nz(Rows.integer(r, "block_y")), nz(Rows.integer(r, "block_z"))));
+        g.put("grid", gx == null ? null : List.of(gx, nz(Rows.integer(r, "grid_y")), nz(Rows.integer(r, "grid_z"))));
+        m.put("gpu", g);
         return m;
     }
 
     /** Feed cronológico (más reciente primero), paginado por cursor "before". Filtro opcional por autor. */
     public Flux<Map<String, Object>> feed(UUID me, int limit, OffsetDateTime before, UUID authorId) {
+        return feed(me, limit, before, authorId, false);
+    }
+
+    /** following=true: solo publicaciones propias y de las cuentas que sigo (estilo Instagram). */
+    public Flux<Map<String, Object>> feed(UUID me, int limit, OffsetDateTime before, UUID authorId, boolean following) {
         String sql = FEED + " where f.created_at < :b" + (authorId != null ? " and f.user_id = :a" : "")
+                + (following ? " and (f.user_id = :me or f.user_id in (select followed_id from follows where follower_id = :me))" : "")
                 + " order by f.created_at desc, f.id desc limit :l";
         var spec = db.sql(sql).bind("me", me)
                 .bind("b", before == null ? OffsetDateTime.now().plusYears(1) : before)

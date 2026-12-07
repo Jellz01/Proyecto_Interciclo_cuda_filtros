@@ -84,3 +84,16 @@ Eventos SSE `{type, targetUserId, data, at}`:
 
 ## Salud
 `GET /api/health` (público) · `GET /actuator/health`.
+
+## Red social: perfiles y seguidores
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/users/{id}` 🔒 | perfil público: `{id, username, fullName, bio, postCount, followers, following, followedByMe, followsMe, isMe}` |
+| PUT | `/api/users/{id}/follow` 🔒 | seguir (idempotente) → perfil actualizado · `400 SELF_FOLLOW` · `404` |
+| DELETE | `/api/users/{id}/follow` 🔒 | dejar de seguir → perfil actualizado |
+| GET | `/api/users/{id}/followers` 🔒 | lista `{id, username, fullName, followedByMe}` |
+| GET | `/api/users/{id}/following` 🔒 | lista de cuentas seguidas |
+| GET | `/api/users?q=texto` 🔒 | búsqueda por usuario o nombre (sin texto: sugerencias) |
+| GET | `/api/posts?scope=following` 🔒 | feed solo con publicaciones propias y de cuentas seguidas |
+
+Evento SSE adicional: `FOLLOW_UPDATED {userId, followerId, following, followers}`. Tabla `follows` (PK compuesta, CHECK contra seguirse a sí mismo, RLS): `supabase/migrations/004_follows.sql`.

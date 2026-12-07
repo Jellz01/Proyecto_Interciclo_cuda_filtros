@@ -63,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.blur_on_rounded, size: 84, color: upsGold),
+              const Icon(Icons.blur_on_rounded, size: 84, color: upsBlue),
               const SizedBox(height: 8),
               Text(_register ? 'Crear cuenta' : 'Iniciar sesión',
                   textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
@@ -89,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Text(_register ? '¿Ya tienes cuenta? Inicia sesión' : '¿No tienes cuenta? Regístrate'),
               ),
               const SizedBox(height: 8),
-              Text('API: ${Api.I.baseUrl}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54)),
+              Text('API: ${Api.I.baseUrl}', textAlign: TextAlign.center, style: const TextStyle(color: inkFaint)),
             ],
           ),
           ),

@@ -48,6 +48,7 @@ class _CreateScreenState extends State<CreateScreen> {
   final _page = PageController();
   final _carousel = ScrollController();
   int _index = 0; // 0 = Original, 1..n = filtros
+  bool _compare = false; // comparador Antes / Después
   Timer? _debounce;
   StreamSubscription? _sub;
 
@@ -132,7 +133,10 @@ class _CreateScreenState extends State<CreateScreen> {
   // ------------------------------------------------------------ procesamiento GPU
 
   void _onPage(int i) {
-    setState(() => _index = i);
+    setState(() {
+      _index = i;
+      _compare = false;
+    });
     if (_carousel.hasClients) {
       _carousel.animateTo(i * _bubble, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
     }
@@ -241,11 +245,11 @@ class _CreateScreenState extends State<CreateScreen> {
             radius: 28,
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(2)))),
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: inkLine, borderRadius: BorderRadius.circular(2)))),
               const SizedBox(height: 12),
               Text(f['name'], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text(f['description'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.white60)),
+              Text(f['description'] ?? '', style: const TextStyle(fontSize: 12, color: inkSoft)),
               const SizedBox(height: 12),
               ...schema.entries.map((e) => _paramControl(code, e.key, Map<String, dynamic>.from(e.value), () => setSheet(() {}))),
               const SizedBox(height: 8),
@@ -344,12 +348,12 @@ class _CreateScreenState extends State<CreateScreen> {
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.auto_awesome, size: 72, color: upsGold),
+              const Icon(Icons.auto_awesome, size: 72, color: upsBlue),
               const SizedBox(height: 16),
               const Text('Filtros en GPU', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               const Text('Elige una foto y desliza para probar los 6 filtros.\nCada uno se procesa con kernels propios en PyCUDA.',
-                  textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+                  textAlign: TextAlign.center, style: TextStyle(color: inkSoft)),
               const SizedBox(height: 28),
               FilledButton.icon(onPressed: () => _pick(ImageSource.camera), icon: const Icon(Icons.photo_camera), label: const Text('Tomar foto')),
               const SizedBox(height: 12),
@@ -368,6 +372,7 @@ class _CreateScreenState extends State<CreateScreen> {
       Positioned.fill(
         child: PageView.builder(
           controller: _page,
+          physics: _compare ? const NeverScrollableScrollPhysics() : null,
           itemCount: pages,
           onPageChanged: _onPage,
           itemBuilder: (_, i) => _photo(i),
@@ -386,6 +391,8 @@ class _CreateScreenState extends State<CreateScreen> {
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (_filter != null && (_filter!['paramsSchema'] as Map).isNotEmpty) _sideButton(Icons.tune, 'Ajustar', _tune),
+            _sideButton(_compare ? Icons.compare : Icons.compare_outlined, _compare ? 'Listo' : 'Comparar',
+                _job?.status == 'COMPLETED' ? () => setState(() => _compare = !_compare) : null),
             _sideButton(Icons.download_rounded, 'Guardar', _job?.status == 'COMPLETED' ? _save : null),
             _sideButton(
               _job?.data?['postId'] != null ? Icons.check_circle : Icons.send_rounded,
@@ -405,6 +412,9 @@ class _CreateScreenState extends State<CreateScreen> {
     final job = code == null ? null : _jobs[_key(code)];
     final url = job?.data?['resultUrl'];
     final busy = job != null && !job.done;
+    if (url != null && _compare && i == _index) {
+      return BeforeAfter(original: Image.memory(_image!, fit: BoxFit.contain), result: Image.network(url, fit: BoxFit.contain));
+    }
     return Stack(fit: StackFit.expand, children: [
       if (url != null)
         Image.network(url, fit: BoxFit.contain, gaplessPlayback: true,
@@ -463,7 +473,7 @@ class _CreateScreenState extends State<CreateScreen> {
           Expanded(child: Text(f?['name'] ?? 'Original', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16), overflow: TextOverflow.ellipsis)),
           if (_job != null) _statusDot(_job!.status),
         ]),
-        for (final l in lines) Padding(padding: const EdgeInsets.only(top: 2), child: Text(l, style: const TextStyle(fontSize: 11.5, color: Colors.white70))),
+        for (final l in lines) Padding(padding: const EdgeInsets.only(top: 2), child: Text(l, style: const TextStyle(fontSize: 11.5, color: inkSoft))),
       ]),
     );
   }
@@ -574,4 +584,73 @@ Future<String?> askText(BuildContext context, String title, String hint, {String
       ],
     ),
   );
+}
+
+
+/// Comparador Antes / Después: arrastra la línea para ver el original (izquierda)
+/// frente al resultado procesado en GPU (derecha).
+class BeforeAfter extends StatefulWidget {
+  final Widget original;
+  final Widget result;
+  const BeforeAfter({super.key, required this.original, required this.result});
+
+  @override
+  State<BeforeAfter> createState() => _BeforeAfterState();
+}
+
+class _BeforeAfterState extends State<BeforeAfter> {
+  double _f = 0.5;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (ctx, c) {
+      final w = c.maxWidth;
+      void move(double dx) => setState(() => _f = (dx / w).clamp(0.02, 0.98));
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragUpdate: (d) => move(d.localPosition.dx),
+        onTapDown: (d) => move(d.localPosition.dx),
+        child: Stack(fit: StackFit.expand, children: [
+          widget.result,
+          ClipRect(clipper: _LeftClip(_f), child: widget.original),
+          Positioned(
+            left: w * _f - 1.5,
+            top: 0,
+            bottom: 0,
+            child: Container(width: 3, color: Colors.white),
+          ),
+          Positioned(
+            left: w * _f - 22,
+            top: c.maxHeight / 2 - 22,
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white,
+                  boxShadow: [BoxShadow(color: Color(0x55000000), blurRadius: 10)]),
+              child: const Icon(Icons.compare_arrows_rounded, color: upsBlue),
+            ),
+          ),
+          Positioned(left: 14, top: c.maxHeight * 0.22, child: _label('ANTES')),
+          Positioned(right: 14, top: c.maxHeight * 0.22, child: _label('DESPUÉS · GPU')),
+        ]),
+      );
+    });
+  }
+
+  Widget _label(String t) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+        child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
+      );
+}
+
+class _LeftClip extends CustomClipper<Rect> {
+  final double f;
+  _LeftClip(this.f);
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width * f, size.height);
+
+  @override
+  bool shouldReclip(_LeftClip old) => old.f != f;
 }

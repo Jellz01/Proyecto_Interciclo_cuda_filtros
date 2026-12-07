@@ -3,11 +3,16 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 /// Paleta institucional UPS
-const upsBlue = Color(0xFF003C71);
-const upsNavy = Color(0xFF061A33);
+const upsBlue = Color(0xFF0B5CAD); // azul UPS más luminoso para fondos claros
+const upsNavy = Color(0xFF0B1F3A);
 const upsGold = Color(0xFFF2A900);
-const glassWhite = Color(0x1FFFFFFF); // 12 % blanco
-const glassBorder = Color(0x33FFFFFF); // 20 % blanco
+const inkStrong = Color(0xFF0B1F3A); // texto principal
+const inkSoft = Color(0xFF51607A); // texto secundario
+const inkFaint = Color(0xFF8A96AA); // texto terciario
+const inkLine = Color(0x1A0B1F3A); // divisores
+const paper = Color(0xFFF7F9FC);
+const glassWhite = Color(0xB3FFFFFF); // 70 % blanco
+const glassBorder = Color(0xCCFFFFFF); // borde brillante
 
 /// Fondo: degradado azul UPS con "orbes" de luz difuminados (estilo glass de Apple).
 class GlassBackground extends StatelessWidget {
@@ -22,14 +27,14 @@ class GlassBackground extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF0A2A52), upsNavy, Color(0xFF020B18)],
+              colors: [Color(0xFFFDFCF8), Color(0xFFEFF4FB), Color(0xFFE3ECF8)],
             ),
           ),
         ),
       ),
-      _orb(top: -120, left: -80, size: 340, color: const Color(0xFF1E6BC0)),
-      _orb(top: 260, right: -120, size: 300, color: upsGold.withValues(alpha: 0.55)),
-      _orb(bottom: -140, left: 40, size: 360, color: const Color(0xFF2A4FD6)),
+      _orb(top: -120, left: -80, size: 360, color: const Color(0xFF7DB8FF)),
+      _orb(top: 240, right: -120, size: 320, color: const Color(0xFFFFD36B)),
+      _orb(bottom: -140, left: 20, size: 380, color: const Color(0xFFA9C8FF)),
     ]);
   }
 
@@ -57,7 +62,12 @@ class Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: const [BoxShadow(color: Color(0x1A0B1F3A), blurRadius: 24, offset: Offset(0, 8))],
+      ),
+      child: ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
@@ -65,15 +75,16 @@ class Glass extends StatelessWidget {
           padding: padding,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: glassBorder, width: 1),
+            border: Border.all(color: glassBorder, width: 1.2),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0.05)],
+              colors: [Colors.white.withValues(alpha: 0.82), Colors.white.withValues(alpha: 0.55)],
             ),
           ),
           child: child,
         ),
+      ),
       ),
     );
   }
@@ -106,24 +117,28 @@ class GlassScaffold extends StatelessWidget {
 ThemeData glassTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: upsBlue,
-    brightness: Brightness.dark,
-    primary: upsGold,
-    onPrimary: upsNavy,
-    secondary: const Color(0xFF7FB2FF),
-    surface: upsNavy,
+    brightness: Brightness.light,
+    primary: upsBlue,
+    onPrimary: Colors.white,
+    secondary: upsGold,
+    onSecondary: upsNavy,
+    surface: paper,
+    onSurface: inkStrong,
   );
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(18));
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.transparent,
+    textTheme: Typography.blackMountainView.apply(bodyColor: inkStrong, displayColor: inkStrong),
+    iconTheme: const IconThemeData(color: inkStrong),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      foregroundColor: Colors.white,
+      foregroundColor: inkStrong,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
+      titleTextStyle: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: inkStrong, letterSpacing: -0.5),
     ),
     cardTheme: CardThemeData(
       color: glassWhite,
@@ -133,8 +148,8 @@ ThemeData glassTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: upsGold,
-        foregroundColor: upsNavy,
+        backgroundColor: upsBlue,
+        foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(52),
         shape: rounded,
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
@@ -142,43 +157,55 @@ ThemeData glassTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
+        foregroundColor: upsBlue,
         backgroundColor: glassWhite,
         minimumSize: const Size.fromHeight(50),
-        side: const BorderSide(color: glassBorder),
+        side: const BorderSide(color: Color(0x330B5CAD)),
         shape: rounded,
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: const Color(0xFFFFD36B))),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: upsBlue)),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: glassWhite,
-      labelStyle: const TextStyle(color: Color(0xCCFFFFFF)),
-      hintStyle: const TextStyle(color: Color(0x88FFFFFF)),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: glassBorder)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: glassBorder)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: upsGold, width: 1.5)),
+      fillColor: Colors.white.withValues(alpha: 0.85),
+      labelStyle: const TextStyle(color: inkSoft),
+      hintStyle: const TextStyle(color: inkFaint),
+      prefixIconColor: inkSoft,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: inkLine)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: inkLine)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: upsBlue, width: 1.5)),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      indicatorColor: upsGold.withValues(alpha: 0.25),
-      elevation: 0,
-      labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.6),
+        selectedBackgroundColor: upsBlue,
+        selectedForegroundColor: Colors.white,
+        foregroundColor: inkSoft,
+        side: const BorderSide(color: inkLine),
+      ),
     ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: upsGold, foregroundColor: upsNavy),
     dialogTheme: DialogThemeData(
-      backgroundColor: const Color(0xEE0B2444),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: const BorderSide(color: glassBorder)),
+      backgroundColor: const Color(0xF7FFFFFF),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
     ),
+    bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Colors.transparent),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: const Color(0xEE0B2444),
+      backgroundColor: upsNavy,
       contentTextStyle: const TextStyle(color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
-    sliderTheme: SliderThemeData(activeTrackColor: upsGold, thumbColor: upsGold, inactiveTrackColor: Colors.white.withValues(alpha: 0.2)),
-    dividerTheme: const DividerThemeData(color: glassBorder),
-    listTileTheme: const ListTileThemeData(iconColor: Colors.white70),
+    chipTheme: ChipThemeData(
+      backgroundColor: Colors.white.withValues(alpha: 0.7),
+      selectedColor: upsBlue.withValues(alpha: 0.15),
+      labelStyle: const TextStyle(color: inkStrong),
+      side: const BorderSide(color: inkLine),
+    ),
+    sliderTheme: SliderThemeData(activeTrackColor: upsBlue, thumbColor: upsBlue, inactiveTrackColor: upsBlue.withValues(alpha: 0.15)),
+    dividerTheme: const DividerThemeData(color: inkLine),
+    listTileTheme: const ListTileThemeData(iconColor: inkSoft, textColor: inkStrong),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: upsBlue),
   );
 }
 
